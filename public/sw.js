@@ -1,4 +1,4 @@
-const CACHE = "dreem-shell-v4";
+const CACHE = "dreem-shell-v5";
 const ROLE_MANIFESTS = ["school", "teacher", "family", "student", "finance", "driver", "gate"].map((app) => `/manifests/${app}.webmanifest`);
 const SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/dreem-icon.svg", ...ROLE_MANIFESTS];
 
@@ -8,7 +8,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("dreem-shell-") && key !== CACHE).map((key) => caches.delete(key)))));
   self.clients.claim();
 });
 
@@ -22,10 +22,10 @@ self.addEventListener("fetch", (event) => {
       try {
         const response = await fetch(event.request);
         const cache = await caches.open(CACHE);
-        cache.put("/", response.clone());
+        if (response.ok && url.pathname === "/") await cache.put("/", response.clone());
         return response;
       } catch {
-        return (await caches.match("/")) || (await caches.match("/offline.html"));
+        return (await caches.match("/offline.html")) || new Response("<!doctype html><html lang=\"en\"><meta name=\"viewport\" content=\"width=device-width\"><title>DREEM offline</title><h1>DREEM — Offline / Hors connexion</h1><p>Reconnect and reload. / Reconnectez-vous et rechargez la page.</p></html>", { headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
     })());
     return;
