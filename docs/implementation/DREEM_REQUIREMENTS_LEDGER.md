@@ -48,3 +48,10 @@ Repeat with npm ci and npm run check. For controlled browser proof run python sc
 Next engineering step: use the current approved outcome ID and existing academic follow-up record to persist independent, assisted, absent or unobserved evidence with review date and correction history. Verify assignment and institution isolation with synthetic roles before connecting OneFile. Keep approvals separate from teaching prompts. Record median preparation time, absent count and independent delayed task results before deciding whether to expand.
 
 Controlled evidence on 22 December: npm run check passed (234 tests, lint, UX, realism, convergence, PTA, TypeScript and Vite). Chromium passed server shutdown, cached sign-in, 360/768/1280 px sheet widths, ten A4 pages, single pupil sheet without staff guide and missing-script fallback. Main bundle 919 kB before gzip. Production root returned DREEM HTML only. No authenticated or field acceptance.
+
+### Continuation from 376c88d · PR 90
+
+- Release dependency audit failed remotely for React Router and ws. Updated the locked versions. Local production audit returned zero vulnerabilities. Development tooling requires separate review.
+- Care now appends optional active class objective ID, observation and editable action to the existing learning support case summary or progress note. Review date required when used. Existing case authority applies. Controlled component test covers assisted response and missing date. Verify real school role isolation and OneFile retrieval before claiming live evidence. Structured longitudinal reporting and year-specific mapping remain open.
+- Action Centre finance users can compare quotes and simulate budgets with outstanding obligations and receipts. Validated local JSON drafts and iCalendar export. Test cases cover malformed imports, negative balances and calendar escaping. No server approvals, spending, settlement or provider delivery. Next connect validated drafts to scoped project membership, versioned decisions and existing financial evidence.
+- Full original acceptance gates remain open until separately verified. No database changes in this revision.
