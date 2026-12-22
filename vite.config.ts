@@ -1,8 +1,22 @@
+import {readFileSync,writeFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: "dreem-offline-version",
+    apply: "build",
+    writeBundle({dir}) {
+      if (!dir) return;
+      const version = createHash("sha256");
+      for (const file of ["index.html","sw.js","offline.html","field.html"]) {
+        version.update(readFileSync(dir+"/"+file));
+      }
+      const worker = dir+"/sw.js";
+      writeFileSync(worker,readFileSync(worker,"utf8").replace("dreem-shell-v5","dreem-shell-"+version.digest("hex").slice(0,16)));
+    }
+  }],
   build: {
     rollupOptions: {
       output: {

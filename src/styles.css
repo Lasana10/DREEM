@@ -2281,3 +2281,12 @@ strong {
   .teacher-classroom .teacher-class-grid>.panel+ .panel,
   .finance-control-desk .transport-grid>.panel+ .panel{border-left:0;border-top:1px solid #e5ebe7}
 }
+
+.practice {margin:1rem 0;padding:1rem;border-block:1px solid #93aca4;background:#f6faf8;color:#143a32;overflow-wrap:anywhere}
+.practice summary {cursor:pointer;font-weight:700;padding:.55rem 0}
+.practice select {width:100%;min-width:0}
+.practice .excellence-question-actions {display:flex;gap:.6rem;flex-wrap:wrap}
+.practice button {min-height:44px;padding:.55rem .9rem;background:#174837;color:white;border:0;border-radius:4px}
+.practice button:disabled {background:#5b6f68}
+@media(max-width:700px){.practice .excellence-register-fields {grid-template-columns:1fr}}
+@media print {.practice {display:none}}
