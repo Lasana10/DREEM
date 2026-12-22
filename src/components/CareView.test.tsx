@@ -48,3 +48,21 @@ describe("Care and safeguarding workflow",()=>{
     await waitFor(()=>expect(progressStudentCase).toHaveBeenCalledWith(expect.objectContaining({caseId:"case-demo-1",targetStatus:"resolved"})));
   });
 });
+it("links an assisted observation to the selected learner and requires a review date",async()=>{
+ openStudentCase.mockResolvedValue({caseId:"case-2",caseNumber:"TEST"});
+ const school={...workspace,cases:[],setup:{...workspace.setup,classes:[{...workspace.setup.classes[0],id:"c",name:workspace.learners[0].className}]},academics:{...workspace.academics,curriculumOutcomes:[{...workspace.academics.curriculumOutcomes[0],id:"goal",code:"M1",classId:"c",status:"active" as const}]}};
+ render(<CareView workspace={school} onRefresh={async()=>{}}/>);
+ const change=(label:string,value:string)=>fireEvent.change(screen.getAllByLabelText(label)[0],{target:{value}});
+ change("Learner",workspace.learners[0].id);
+ change("Class objective","goal");
+ change("Observed performance","2");
+ change("Case title","Practice");
+ change("Factual summary","Used a worked example");
+ const submit=screen.getByRole("button",{name:/open support case/i});
+ fireEvent.click(submit);
+ expect(screen.getByRole("alert")).toHaveTextContent(/review date/);
+ change("Review due","2027-01-12");
+ fireEvent.click(submit);
+ await waitFor(()=>expect(openStudentCase).toHaveBeenCalledWith(expect.objectContaining({summary:expect.stringContaining("M1 [goal] · With guidance")})));
+ cleanup();
+});

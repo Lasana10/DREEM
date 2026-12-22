@@ -49,6 +49,7 @@ export default function TeacherHome({workspace,onNavigate}:{workspace:WorkspaceD
  ];
 
  return <div className="content teacher-home role-workspace">
+  <a href="/field.html" target="_blank" rel="noopener">Classroom and staff print sheets · Fiches pédagogiques et pratiques</a>
   <section className="role-hero"><div><span className="eyebrow">TEACHER · TODAY</span><h2>Good day, {workspace.viewer.name.split(" ")[0]}</h2><p>{todayPeriods.length} classes today · {pending.length} submissions waiting · {learnerIds.size} learners in your classes</p></div><div className="role-hero-status"><span className="status-pill info"><CalendarClock size={14}/>{today}</span></div></section>
   <section className="intelligence-brief teacher-intelligence-brief">
    <div className="intelligence-brief-main">

@@ -3,6 +3,7 @@ import { BookOpen, CheckCircle, FileQuestion, ShieldCheck } from "lucide-react";
 import type { WorkspaceData } from "../lib/repository";
 import { fetchQuestionBank, reviewQuestion, saveQuestionDraft, submitQuestion, type QuestionDraft, type QuestionItem } from "../lib/questionBank";
 import { userFacingError } from "../lib/userFacingError";
+import Practice from "./Practice";
 import AssessmentPaperComposer from "./AssessmentPaperComposer";
 import QuestionImportPanel from "./QuestionImportPanel";
 
@@ -45,6 +46,12 @@ export default function QuestionBankWorkspace({workspace,teacher,reviewer}:{work
    {outcomes.length===0?<p className="excellence-register-status">No active curriculum objective is assigned to your classes yet. Academic leadership must approve and assign a curriculum before questions can be authored.</p>:
    <form key={editing?.id??"new"} onSubmit={save}>
     <label>Curriculum objective<select value={currentOutcome?.id??""} onChange={e=>setSelected(e.target.value)}>{outcomes.map(o=><option value={o.id} key={o.id}>{o.code} · {o.titleEn}</option>)}</select></label>
+    {!editing&&currentOutcome&&<Practice key={currentOutcome.id} outcome={currentOutcome} items={items} disabled={busy||loading||!!error} save={async draft=>{
+      setBusy(true);setMessage("");
+      try{await saveQuestionDraft(draft);await reload();setMessage("Draft saved for review · Brouillon enregistré pour révision");}
+      catch(reason){setError(userFacingError(reason,"Save unconfirmed · Enregistrement non confirmé"));}
+      finally{setBusy(false);}
+    }}/>}
     <div className="excellence-register-fields"><label>Language<select name="language" defaultValue={editing?.language??"en"}><option value="en">English</option><option value="fr">Français</option></select></label><label>Question type<select name="type" value={type} onChange={e=>setType(e.target.value as QuestionItem["question_type"])}><option value="short_answer">Short answer</option><option value="multiple_choice">Multiple choice</option><option value="true_false">True / false</option></select></label><label>Difficulty<select name="difficulty" defaultValue={editing?.difficulty??"foundation"}><option value="foundation">Foundation</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label></div>
     <label>Question<textarea required minLength={10} maxLength={4000} rows={3} name="question" defaultValue={editing?.question_text??""}/></label>
     {type==="multiple_choice"&&<label>Answer choices (one per line)<textarea name="choices" required rows={4} defaultValue={editing?.choices.join("\n")??""}/></label>}

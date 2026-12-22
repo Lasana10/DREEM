@@ -28,7 +28,11 @@ function rows(source:string):string[][]{
 }
 export function parsePupilCsvForReconciliation(source:string):ImportedPupil[]{
  const csv=rows(source);if(csv.length<2)throw new Error("The file needs a header and at least one pupil.");
- const headers=csv[0].map(header),idx=(names:string[])=>headers.findIndex(h=>names.includes(h));
+ const headers=csv[0].map(header),idx=(names:string[])=>{
+  const matches=headers.filter(h=>names.includes(h));
+  if(matches.length>1)throw new Error("Duplicate column headings or aliases: "+matches.join(", "));
+  return headers.findIndex(h=>names.includes(h));
+ };
  const matricule=idx(["matricule","student_id","studentid","student_number","admission_number","admission_no","registration_number","id_eleve"]);
  const name=idx(["full_name","student_name","pupil_name","learner_name","nom_complet","nom_et_prenoms","name"]);
  const first=idx(["first_name","firstname","prenom","prenoms","given_name"]),last=idx(["last_name","lastname","surname","nom","family_name"]);
@@ -46,6 +50,7 @@ export function reconcilePupils(incoming:ImportedPupil[],existing:RegistryPupil[
  const byId=new Map(existing.map(p=>[idKey(p.matricule),p]));
  const byIdentity=new Map<string,RegistryPupil[]>();
  for(const pupil of existing){const key=norm(pupil.fullName);byIdentity.set(key,[...(byIdentity.get(key)??[]),pupil]);}
+ const sourceNames=new Set<string>();
  const validClasses=new Set(classes.map(norm)),seen=new Set<string>();
  const issues:ReconciliationIssue[]=[];let newCandidates=0,existingMatches=0;
  incoming.forEach((pupil,index)=>{
@@ -60,10 +65,11 @@ export function reconcilePupils(incoming:ImportedPupil[],existing:RegistryPupil[
    else{existingMatches++;issues.push({line,matricule:id,kind:"existing",detail:"Already present; preserve the existing pupil record, do not create another."});}
    return;
   }
-  if(byIdentity.has(name)){issues.push({line,matricule:id,kind:"possible_duplicate_name",detail:"A pupil with the same name already exists under another matricule; verify identity."});return;}
+  if(byIdentity.has(name)||sourceNames.has(name)){issues.push({line,matricule:id,kind:"possible_duplicate_name",detail:"A pupil with the same name already exists under another matricule; verify identity."});return;}
+  sourceNames.add(name);
   newCandidates++;
  });
- return{sourceRows:incoming.length,newCandidates,existingMatches,issues:issues.slice(0,500),readyForImport:false};
+ return{sourceRows:incoming.length,newCandidates,existingMatches,issues:issues.sort((a,b)=>Number(a.kind==="existing")-Number(b.kind==="existing")).slice(0,500),readyForImport:false};
 }
 /** Read only the selected school's pupil index using existing RLS; never a service role key. */
 export async function fetchSchoolRegistryIndex():Promise<RegistryPupil[]>{
@@ -86,7 +92,7 @@ export function verifiedNewPupilCandidates(
 ):ImportedPupil[]{
  const comparison=reconcilePupils(incoming,existing,classes);
  const unsafe=comparison.issues.filter(issue=>issue.kind!=="existing");
- if(unsafe.length)throw new Error("Reconciliation has conflicting or incomplete identities. Resolve these records before import.");
+ if(unsafe.length || comparison.newCandidates+comparison.existingMatches!==incoming.length)throw new Error("Reconciliation has conflicting or incomplete identities. Resolve these records before import.");
  const known=new Set(existing.map(p=>idKey(p.matricule)));
  const candidates=incoming.filter(p=>!known.has(idKey(p.matricule)));
  if(candidates.length!==comparison.newCandidates)throw new Error("Source changed during reconciliation; inspect again.");

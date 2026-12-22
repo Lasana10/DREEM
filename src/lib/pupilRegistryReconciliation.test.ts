@@ -57,3 +57,16 @@ describe("non-destructive real school registry matching",()=>{
  });
 
 });
+
+it("rejects ambiguous bilingual aliases before mapping",()=>{
+ expect(()=>parsePupilCsvForReconciliation("matricule,student_id,name,class\nA,B,C,CM1")).toThrow(/Duplicate/);
+});
+it("requires review of repeated names with different new identifiers",()=>{
+ expect(()=>verifiedNewPupilCandidates(["A","B"].map((matricule,i)=>({matricule,fullName:i?"Elise":"Élise",className:"CM1"})),[],["CM1"])).toThrow();
+});
+it("keeps conflicts visible beyond the display limit",()=>{
+ const registry=Array.from({length:501},(_,i)=>({id:String(i),matricule:String(i),fullName:"Pupil "+i,className:"CM1"}));
+ const incoming=[...registry,{...registry[0],matricule:"other"}];
+ expect(reconcilePupils(incoming,registry,["CM1"]).issues[0].kind).toBe("possible_duplicate_name");
+ expect(()=>verifiedNewPupilCandidates(incoming,registry,["CM1"])).toThrow();
+});
