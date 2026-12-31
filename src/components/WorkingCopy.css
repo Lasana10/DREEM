@@ -1,0 +1,8 @@
+details.workingCopy{min-width:0;grid-column:1/-1;border-block:1px solid #aec5bd;padding:.55rem 0;margin-block:.65rem}
+.workingCopy summary{cursor:pointer;font-weight:650;color:#16574a;padding:.55rem 0}
+.workingCopy article{background:#fff;color:#152c28;border:1px solid #cfdcd7;padding:1rem;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.workingCopy article strong{display:block;font:600 1.2rem Georgia,serif;margin-bottom:.75rem}
+.workingCopy .copyActions{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.7rem}
+.workingCopy .copyActions button{background:white;color:#185346;border:1px solid #76958c;padding:.5rem .8rem;min-height:44px;cursor:pointer}
+.workingCopy textarea{width:100%}
+.workingCopy :focus-visible{outline:3px solid #176854;outline-offset:2px}
