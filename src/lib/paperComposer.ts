@@ -30,3 +30,19 @@ export function paperMatchesOneClassAndYear(items:QuestionItem[],outcomes:PaperC
  }
  return years.size===1;
 }
+
+
+export function paperDocumentText(items:QuestionItem[],metadata:{schoolName:string;className:string;term:string;duration:number;language:"en"|"fr"},kind:"questions"|"marking"){
+ if(!items.length||items.some(item=>item.status!=="approved"))throw new Error("Only approved question snapshots may be exported.");
+ const fr=metadata.language==="fr",marking=kind==="marking";
+ const lines=[metadata.schoolName, [metadata.className,metadata.term,metadata.duration+" min",paperTotalMarks(items)+(fr?" points":" marks")].filter(Boolean).join(" · "),
+  marking?(fr?"PERSONNEL UNIQUEMENT — CORRIGÉ CONFIDENTIEL":"STAFF ONLY — CONFIDENTIAL MARKING GUIDE"):(fr?"Nom : ____________________   Date : _______________":"Name: ____________________   Date: _______________"),
+  fr?"Copie éditable — vérifier avant diffusion.":"Editable copy — verify before distribution.",""];
+ for(const [i,item] of items.entries()){
+  lines.push((i+1)+". "+item.question_text+" ("+item.points+(fr?" points)":" marks)"));
+  item.choices.forEach((choice,j)=>lines.push("   "+String.fromCharCode(65+j)+". "+choice));
+  if(marking){lines.push((fr?"Réponse : ":"Answer: ")+item.answer_key);if(item.marking_guide)lines.push((fr?"Barème : ":"Marking criteria: ")+item.marking_guide);}
+  lines.push("");
+ }
+ return lines.join("\n");
+}

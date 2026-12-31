@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {useLanguage} from "../lib/useLanguage";
 import "./WorkingCopy.css";
+import { downloadDraftDocx } from "../lib/draftDocx";
 
 function printText(title:string, body:string, label:string) {
  const frame=document.createElement("iframe");
@@ -31,10 +32,18 @@ export default function WorkingCopy({title,body}:{title:string;body:string}){
   try{await navigator.clipboard.writeText(value);report(t("Copied. Choose the recipient before pasting.","Copié. Vérifiez le destinataire avant de coller."))}
   catch{report(t("Select and copy manually.","Sélectionnez et copiez manuellement."),true)}
  };
+ function download(blob:Blob,name:string){
+  const link=document.createElement("a"),url=URL.createObjectURL(blob);
+  link.href=url;link.download=name;
+  try{link.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),30000);}
+ }
  function save(){
-  const link=document.createElement("a");
-  link.href=URL.createObjectURL(new Blob([value],{type:"text/plain;charset=utf-8"}));
-  link.download="DREEM.txt";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  try{download(new Blob([value],{type:"text/plain;charset=utf-8"}),"DREEM.txt");}
+  catch{report(t("Text export unavailable","Export texte indisponible"));}
+ }
+ function saveWord(){
+  try{downloadDraftDocx(title,body,"DREEM-draft.docx");}
+  catch{report(t("Word export unavailable. Copy or print the draft instead.","Export Word indisponible. Copiez ou imprimez le brouillon."));}
  }
  return <details className="workingCopy">
   <summary>{t("Preview, copy or print draft","Aperçu, copie ou impression du brouillon")}</summary>
@@ -43,6 +52,7 @@ export default function WorkingCopy({title,body}:{title:string;body:string}){
   <div className="copyActions">
    <button type="button" disabled={!value} onClick={copy}>{t("Copy text","Copier le texte")}</button>
    <button type="button" disabled={!value} onClick={save}>{t("Save text","Exporter le texte")}</button>
+   <button type="button" disabled={!value} onClick={saveWord}>{t("Save Word (.docx)","Exporter Word (.docx)")}</button>
    <button type="button" disabled={!value} onClick={()=>{try{printText(title,body,t("Print","Impression"))}catch{report(t("Print unavailable","Impression indisponible"))}}}>{t("Print / PDF","Imprimer / PDF")}</button>
   </div>
   {notice.source===value&&notice.message&&<><p role="status">{notice.message}</p>{notice.manual&&<textarea readOnly rows={5} aria-label={t("Manual copy","Copie manuelle")} onFocus={e=>e.target.select()} value={value}/>}</>}

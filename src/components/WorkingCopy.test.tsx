@@ -21,3 +21,21 @@ it("offers manual copy on blocked clipboard",async()=>{
  expect(await screen.findByRole("status")).toHaveTextContent(/manually/);
  expect((screen.getByLabelText("Manual copy") as HTMLTextAreaElement).value).toBe("A\n\nB");
 });
+
+it("downloads an editable Word file only when explicitly requested",()=>{
+ const createObjectURL=vi.fn().mockReturnValue("blob:local-draft"),revokeObjectURL=vi.fn();
+ vi.stubGlobal("URL",{createObjectURL,revokeObjectURL});
+ const click=vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(function(this:HTMLAnchorElement){
+  expect(this.download).toBe("DREEM-draft.docx");
+ });
+ vi.useFakeTimers();
+ try{
+  render(<WorkingCopy title="Réunion" body="Agenda"/>);
+  expect(createObjectURL).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Save Word (.docx)"}));
+  expect(click).toHaveBeenCalledOnce();
+  expect(createObjectURL.mock.calls[0][0].type).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  vi.runAllTimers();
+  expect(revokeObjectURL).toHaveBeenCalledWith("blob:local-draft");
+ }finally{click.mockRestore();vi.useRealTimers();}
+});
