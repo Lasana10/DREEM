@@ -32,3 +32,12 @@ it("does not disclose leadership actions to a teacher with only delivery authori
  expect(screen.queryByText("Contrôle financier")).not.toBeInTheDocument();
  expect(screen.getByRole("tab",{name:/En attente/})).toBeInTheDocument();
 });
+
+it("keeps classroom tools available independently of outstanding interventions",()=>{
+ const teacher:WorkspaceData={...baseline,viewer:{id:"t1",name:"Teacher",email:"teacher@example.test",role:"teacher",authorityScopes:["academics_delivery"]}};
+ const onNavigate=vi.fn();
+ render(<InstitutionDesk workspace={teacher} onRecord={vi.fn()} onNavigate={onNavigate}/>);
+ expect(screen.getByRole("region",{name:"Teaching timetable"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"Classes, attendance & timetable"}));
+ expect(onNavigate).toHaveBeenCalledWith("operations");
+});

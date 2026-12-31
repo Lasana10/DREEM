@@ -14,6 +14,14 @@ try{
   await page.goto(root+"?role="+role);
   await page.locator(".dreem-institution").waitFor();
   if(role==="principal"||role==="teacher")await page.locator(".institution-desk").waitFor();
+  if(role==="teacher"){
+   await page.getByRole("region",{name:"Teaching timetable"}).waitFor();
+   await page.getByRole("button",{name:"Classes, attendance & timetable"}).waitFor();
+  }
+  if(width===390){
+   await page.getByRole("button",{name:"Switch to French"}).waitFor();
+   await page.getByRole("textbox",{name:"Search school records and workspaces"}).waitFor();
+  }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"unexpected horizontal overflow for "+role+" "+width);
   await page.screenshot({path:out+"/"+role+"-"+width+"-after.png",fullPage:true});
   if(role==="principal"){
