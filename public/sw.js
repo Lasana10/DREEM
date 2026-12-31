@@ -1,5 +1,5 @@
 const entryAssets = html => [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map(match => match[1]);
-const CACHE = "dreem-shell-v6";
+const CACHE = "dreem-shell-v5";
 const ROLE_MANIFESTS = ["school", "teacher", "family", "student", "finance", "driver", "gate"].map((app) => `/manifests/${app}.webmanifest`);
 const SHELL = ["/", "/field.html", "/offline.html", "/manifest.webmanifest", "/dreem-icon.svg", ...ROLE_MANIFESTS];
 
