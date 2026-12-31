@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Role, SchoolBrand } from "../domain/types";
 import type { AuthorityScope } from "../lib/authority";
 import { allowedWorkspaceViews } from "../lib/access";
-import { pendingOfflineCount } from "../lib/offlineOutbox";
+import { loadOfflineQueueSummary, type OfflineQueueSummary } from "../lib/offlineOutbox";
 import { searchWorkspace, type WorkspaceSearchItem } from "../lib/workspaceSearch";
 import { roleAppIdentity } from "../lib/roleApp";
 import { loadReleaseManifest, releaseAlignment, type DreemReleaseManifest } from "../lib/releaseManifest";
@@ -98,10 +98,14 @@ export default function Shell({brand,viewer,view,onView,signalCount,onFeedback,o
  const primaryIds=primaryMobileViews[viewer.role]??visibleNav.slice(0,4).map(item=>item.id);
  const mobilePrimary=primaryIds.map(id=>visibleNav.find(item=>item.id===id)).filter((item):item is NavItem=>Boolean(item));
  const mobileMore=visibleNav.filter(item=>!primaryIds.includes(item.id));
- const[online,setOnline]=useState(navigator.onLine),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[pending,setPending]=useState(0),[query,setQuery]=useState(""),[release,setRelease]=useState<DreemReleaseManifest|null>(null);
+ const[online,setOnline]=useState(navigator.onLine),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[queue,setQueue]=useState<{actorId:string;summary:OfflineQueueSummary|null}|null>(null),[query,setQuery]=useState(""),[release,setRelease]=useState<DreemReleaseManifest|null>(null);
  useEffect(()=>{let active=true;loadReleaseManifest().then(value=>active&&setRelease(value)).catch(()=>active&&setRelease(null));return()=>{active=false;};},[]);
- useEffect(()=>{let active=true;const refresh=()=>{if(viewer.id)pendingOfflineCount({actorId:viewer.id}).then(value=>active&&setPending(value)).catch(()=>{});};const connect=()=>{setOnline(true);refresh();},disconnect=()=>setOnline(false);window.addEventListener("online",connect);window.addEventListener("offline",disconnect);window.addEventListener("dreem:outbox-changed",refresh);refresh();return()=>{active=false;window.removeEventListener("online",connect);window.removeEventListener("offline",disconnect);window.removeEventListener("dreem:outbox-changed",refresh);};},[viewer.id]);
- const connectivity=!online?(pending?("Offline · "+pending+" queued"):"Offline"):(pending?(pending+" pending sync"):"Synced");
+ useEffect(()=>{let active=true;const refresh=()=>{if(viewer.id){const actorId=viewer.id;loadOfflineQueueSummary({actorId}).then(summary=>active&&setQueue({actorId,summary})).catch(()=>active&&setQueue({actorId,summary:null}));}};const connect=()=>{setOnline(true);refresh();},disconnect=()=>setOnline(false);window.addEventListener("online",connect);window.addEventListener("offline",disconnect);window.addEventListener("dreem:outbox-changed",refresh);refresh();return()=>{active=false;window.removeEventListener("online",connect);window.removeEventListener("offline",disconnect);window.removeEventListener("dreem:outbox-changed",refresh);};},[viewer.id]);
+ const summary=queue?.actorId===viewer.id?queue?.summary:null;
+ const connection=online?text("Online","En ligne"):text("Offline","Hors ligne");
+ const connectivity=summary
+   ? [connection,summary.pending?text(summary.pending+" pending",summary.pending+" en attente"):"",summary.review?text(summary.review+" need review",summary.review+" à vérifier"):""].filter(Boolean).join(" · ")
+   : connection+" · "+text("sync unverified","synchro non vérifiée");
  const releaseState=releaseAlignment(release);
  const normalizedQuery=query.trim().toLowerCase();
  const navResults=normalizedQuery?visibleNav.filter(item=>[displayLabel(item.id),item.label,item.keywords??""].join(" ").toLowerCase().includes(normalizedQuery)).slice(0,4):[];
@@ -123,7 +127,7 @@ export default function Shell({brand,viewer,view,onView,signalCount,onFeedback,o
     <div><span>{appIdentity.shortName} · {brand.shortName||"DREEM"} · {brand.city}</span><h1>{view==="studio"?text("School settings","Paramètres de l’école"):displayLabel(view)}</h1></div>
     <div>
       <div className="dreem-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={text("Find a workspace or task…","Trouver un espace ou une tâche…")}/>{navResults.length||recordResults.length?<div className="dreem-search-results">{recordResults.length?<><small className="search-section-label">{text("SCHOOL RECORDS","DOSSIERS SCOLAIRES")}</small>{recordResults.map(item=><button key={item.id} onClick={()=>{if(onSearchResult)onSearchResult(item);else onView(item.view as ViewKey);setQuery("");}}><Search size={16}/><span><strong>{item.title}</strong><small>{item.subtitle}</small></span><em>{item.kind.replaceAll("_"," ")}</em></button>)}</>:null}{navResults.length?<><small className="search-section-label">{text("WORKSPACES","ESPACES")}</small>{navResults.map(item=><button key={item.id} onClick={()=>open(item.id)}><item.icon size={16}/><span><strong>{displayLabel(item.id)}</strong><small>{item.label===displayLabel(item.id)?item.keywords:item.label}</small></span></button>)}</>:null}</div>:normalizedQuery?<div className="dreem-search-results empty-search"><small>{text("No matching school record or workspace.","Aucun dossier ou espace correspondant.")}</small></div>:null}</div>
-      <span className={"connectivity "+(online?"online":"offline")}>{connectivity}</span>
+      <span className={"connectivity "+(online?"online":"offline")} role="status" title={text("Local queue for this signed-in account on this device","File locale du compte connecté sur cet appareil")}>{connectivity}</span>
       <button className="language" onClick={toggle} aria-label={text("Switch to French","Passer en anglais")}>{language==="en"?"FR":"EN"}</button>
       {canOpenStudio&&view!=="studio"?<button className="feedback" onClick={()=>onView("studio")}><Settings2 size={15}/>{text("Settings","Paramètres")}</button>:null}
       <button className="feedback" onClick={onFeedback}><MessageSquareMore size={15}/>{signalCount?text("Messages","Messages"):text("Help","Aide")}</button>

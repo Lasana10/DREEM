@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoBrand } from "../domain/demo";
 import Shell from "./Shell";
+const queue=vi.hoisted(()=>({load:vi.fn()}));
+vi.mock("../lib/offlineOutbox",()=>({loadOfflineQueueSummary:queue.load}));
 
 describe("shell navigation",()=>{
   it("binds the active school theme to the DREEM shell",()=>{
@@ -37,4 +39,19 @@ describe("shell navigation",()=>{
     expect(mobile).not.toHaveTextContent("My");
   });
 
+});
+
+
+it("shows pending work and review needs for the signed-in account, never false sync",async()=>{
+  queue.load.mockResolvedValueOnce({pending:2,review:3});
+  render(<Shell brand={demoBrand} viewer={{id:"actor-a",name:"Teacher",email:"teacher@example.test",role:"teacher"}} view="operations" onView={vi.fn()} signalCount={0} onFeedback={vi.fn()}>Classroom</Shell>);
+  await waitFor(()=>expect(screen.getByRole("status")).toHaveTextContent("2 pending · 3 need review"));
+  expect(queue.load).toHaveBeenCalledWith({actorId:"actor-a"});
+  cleanup();
+});
+it("marks local sync unverified if storage cannot be inspected",async()=>{
+  queue.load.mockRejectedValueOnce(new Error("Storage unavailable"));
+  render(<Shell brand={demoBrand} viewer={{id:"actor-b",name:"Teacher",email:"teacher@example.test",role:"teacher"}} view="operations" onView={vi.fn()} signalCount={0} onFeedback={vi.fn()}>Classroom</Shell>);
+  await waitFor(()=>expect(screen.getByRole("status")).toHaveTextContent("sync unverified"));
+  cleanup();
 });

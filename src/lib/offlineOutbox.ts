@@ -119,6 +119,19 @@ export async function listOffline(scope?: { schoolId?: string; actorId?: string 
   return rows.filter(item => (!scope?.schoolId || item.schoolId === scope.schoolId) && (!scope?.actorId || item.actorId === scope.actorId)).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
 }
 
+export type OfflineQueueSummary={pending:number;review:number};
+export function summarizeOfflineQueue(rows:readonly OfflineOperation[]):OfflineQueueSummary{
+  let pending=0,review=0;
+  for(const row of rows){
+    if(row.status==="blocked"||row.status==="conflict"||row.status==="tampered"||row.attempts>=MAX_ATTEMPTS)review++;
+    else pending++;
+  }
+  return {pending,review};
+}
+export async function loadOfflineQueueSummary(scope:{actorId:string;schoolId?:string}){
+  return summarizeOfflineQueue(await listOffline(scope));
+}
+
 export async function pendingOfflineCount(scope?: { schoolId?: string; actorId?: string }) {
   return (await listOffline(scope)).filter(item=>item.status!=="tampered").length;
 }

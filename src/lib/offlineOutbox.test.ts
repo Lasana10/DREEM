@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isRetryableRemoteFailure, offlinePayloadDigest, listOffline, replayOffline, type OfflineOperation } from "./offlineOutbox";
+import { isRetryableRemoteFailure, offlinePayloadDigest, listOffline, replayOffline, summarizeOfflineQueue, type OfflineOperation } from "./offlineOutbox";
 
 describe("offline operation integrity",()=>{
   it("produces the same digest for semantically identical payload key order",async()=>{
@@ -61,4 +61,10 @@ describe("offline transaction durability and quarantine",()=>{
     expect(handler).not.toHaveBeenCalled();
     expect(result).toMatchObject({failed:2,tampered:1,synced:0});
   });
+});
+
+
+it("reports blocked, conflicted, tampered and exhausted records separately from pending work",()=>{
+ const rows=[{status:"pending",attempts:0},{status:"failed",attempts:3},{status:"failed",attempts:8},{status:"blocked",attempts:0},{status:"conflict",attempts:0},{status:"tampered",attempts:0}] as OfflineOperation[];
+ expect(summarizeOfflineQueue(rows)).toEqual({pending:2,review:4});
 });
