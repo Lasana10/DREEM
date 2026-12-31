@@ -64,10 +64,12 @@ async function tx<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE, mode);
     const request = action(transaction.objectStore(STORE));
-    request.onsuccess = () => resolve(request.result);
+    // Request success can precede an aborted transaction. A queued mutation
+    // is acknowledged only after IndexedDB confirms the entire commit.
+    transaction.oncomplete = () => { database.close(); resolve(request.result); };
+    transaction.onabort = () => { database.close(); reject(transaction.error ?? new Error("Offline transaction aborted.")); };
+    transaction.onerror = () => { database.close(); reject(transaction.error ?? new Error("Offline transaction failed.")); };
     request.onerror = () => reject(request.error ?? new Error("Offline operation failed."));
-    transaction.oncomplete = () => database.close();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Offline transaction failed."));
   });
 }
 
@@ -127,7 +129,7 @@ export async function clearOfflineForActor(actorId: string) {
   await new Promise<void>((resolve,reject)=>{
     const transaction=database.transaction(STORE,"readwrite"), store=transaction.objectStore(STORE);
     rows.forEach(row=>store.delete(row.id));
-    transaction.oncomplete=()=>{database.close();resolve();}; transaction.onerror=()=>reject(transaction.error);
+    transaction.oncomplete=()=>{database.close();resolve();}; transaction.onerror=()=>{database.close();reject(transaction.error??new Error("Offline cleanup failed."));}; transaction.onabort=()=>{database.close();reject(transaction.error??new Error("Offline cleanup aborted."));};
   });
   window.dispatchEvent(new CustomEvent("dreem:outbox-changed"));
 }
@@ -144,7 +146,9 @@ export async function replayOffline(scope: { schoolId: string; actorId: string }
   if (!navigator.onLine) return { synced: 0, failed: 0, tampered:0, receipts:[] as OfflineReplayReceipt[] };
   const rows = await listOffline(scope); let synced=0, failed=0, tampered=0; const receipts:OfflineReplayReceipt[]=[];
   for (const operation of rows) {
+    if(operation.status==="tampered"){tampered++;continue;}
     if(!(await integrityValid(operation))){operation.status="tampered";operation.lastError="Offline operation integrity check failed. The server action was not attempted.";await save(operation);tampered++;continue;}
+    if(operation.status==="blocked"||operation.status==="conflict"){failed++;continue;}
     const due = !operation.nextAttemptAt || Date.parse(operation.nextAttemptAt) <= Date.now();
     if (!due || operation.attempts >= MAX_ATTEMPTS) { failed++; continue; }
     const handler = handlers[operation.command];
@@ -154,9 +158,9 @@ export async function replayOffline(scope: { schoolId: string; actorId: string }
       const handlerResult=await handler(operation.payload, operation);
       const resultRecord=handlerResult && typeof handlerResult==="object" ? handlerResult as Record<string,unknown> : {};
       const receipt:OfflineReplayReceipt={operationId:operation.id,command:operation.command,idempotencyKey:operation.idempotencyKey,syncedAt:new Date().toISOString(),duplicate:resultRecord.duplicate===true};
-      receipts.push(receipt);
+      await remove(operation.id);
+      receipts.push(receipt); synced++;
       window.dispatchEvent(new CustomEvent("dreem:outbox-replay-receipt",{detail:receipt}));
-      await remove(operation.id); synced++;
     }
     catch (reason) {
       const record=reason && typeof reason==="object" ? reason as Record<string,unknown> : {};

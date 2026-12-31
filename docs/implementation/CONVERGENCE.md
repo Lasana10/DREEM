@@ -28,3 +28,8 @@ Workspace search now retains only the requested top results while scanning. Stab
 
 ### Learner search handoff
 Workspace search now opens the learner directory filtered by the selected learner's matricule or name. Directory requests ignore stale responses when the query changes. A component test covers the handoff and response ordering. Other record kinds still navigate to their workspace rather than a specific record.
+
+### OneFile, contextual workflow and offline durability
+Search now selects the exact admission or care record in the existing role-authorised workspace. If the selected record is absent, the decision form no longer substitutes another record. OneFile selection and response are committed together; late or mismatched responses cannot replace the currently selected learner. Related guardian, assessment and transport queries use only linked IDs, deduplicate references and skip empty relations. Mocked database and interaction tests cover those boundaries; the extra lookup phase trades one network round trip for bounded data transfer and reduced exposure of unrelated records. No RLS or database changes.
+
+Offline writes now acknowledge transaction completion, reject transaction aborts and emit replay receipts only after local removal commits. Blocked, conflicting and quarantined operations are not automatically resubmitted; review or an authorised correction remains necessary. Tests model transaction abort and quarantine with an IndexedDB stub. Browser/device persistence, cross-tab concurrency and actual server reconciliation remain open. Prior staging is recoverable by redeploying the previous build. No production mutation or new dependencies.

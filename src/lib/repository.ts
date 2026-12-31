@@ -2736,7 +2736,8 @@ export async function loadLearnerOneFile(
   if (!studentId) throw new Error("Choose a learner OneFile.");
   if (!isSupabaseConfigured || !supabase) {
     const learner =
-      demoLearners.find((item) => item.id === studentId) ?? demoLearners[0];
+      demoLearners.find((item) => item.id === studentId);
+    if (!learner) throw new Error("Learner record not found.");
     return {
       identity: {
         id: learner.id,
@@ -2765,18 +2766,14 @@ export async function loadLearnerOneFile(
   const [
     student,
     links,
-    guardians,
     attendance,
     marks,
-    assessments,
     interventions,
     cases,
     account,
     payments,
     credential,
     assignment,
-    routes,
-    stops,
   ] = await Promise.all([
     supabase
       .from("students")
@@ -2792,10 +2789,6 @@ export async function loadLearnerOneFile(
       .eq("school_id", schoolId)
       .eq("student_id", studentId),
     supabase
-      .from("dreem_guardians")
-      .select("id,full_name,phone,email")
-      .eq("school_id", schoolId),
-    supabase
       .from("dreem_attendance_marks")
       .select("status,note,created_at")
       .eq("school_id", schoolId)
@@ -2809,10 +2802,6 @@ export async function loadLearnerOneFile(
       .eq("student_id", studentId)
       .order("created_at", { ascending: false })
       .limit(50),
-    supabase
-      .from("dreem_assessments")
-      .select("id,title,max_score,assessment_date")
-      .eq("school_id", schoolId),
     supabase
       .from("dreem_interventions")
       .select("title,status,review_on,action_plan")
@@ -2859,34 +2848,37 @@ export async function loadLearnerOneFile(
       .eq("student_id", studentId)
       .eq("status", "active")
       .maybeSingle(),
-    supabase
-      .from("dreem_transport_routes")
-      .select("id,name")
-      .eq("school_id", schoolId),
-    supabase
-      .from("dreem_transport_stops")
-      .select("id,name")
-      .eq("school_id", schoolId),
   ]);
   for (const result of [
     student,
     links,
-    guardians,
     attendance,
     marks,
-    assessments,
     interventions,
     cases,
     account,
     payments,
     credential,
     assignment,
-    routes,
-    stops,
   ])
     if (result.error) throw result.error;
   if (!student.data)
     throw new Error("Learner OneFile was not found in this school.");
+  // Resolve only the related entities visible through this learner's scoped records.
+  // Empty relations require no lookup and never fall back to a school-wide query.
+  const guardianIds = [...new Set((links.data ?? []).map(row => String(row.guardian_id)))];
+  const assessmentIds = [...new Set((marks.data ?? []).map(row => String(row.assessment_id)))];
+  const routeIds = assignment.data?.route_id ? [String(assignment.data.route_id)] : [];
+  const stopIds = [...new Set([assignment.data?.pickup_stop_id, assignment.data?.dropoff_stop_id].filter(Boolean).map(String))];
+  const empty = { data: [], error: null };
+  const [guardians, assessments, routes, stops] = await Promise.all([
+    guardianIds.length ? supabase.from("dreem_guardians").select("id,full_name,phone,email").eq("school_id", schoolId).in("id", guardianIds) : empty,
+    assessmentIds.length ? supabase.from("dreem_assessments").select("id,title,max_score,assessment_date").eq("school_id", schoolId).in("id", assessmentIds) : empty,
+    routeIds.length ? supabase.from("dreem_transport_routes").select("id,name").eq("school_id", schoolId).in("id", routeIds) : empty,
+    stopIds.length ? supabase.from("dreem_transport_stops").select("id,name").eq("school_id", schoolId).in("id", stopIds) : empty,
+  ]);
+  for (const result of [guardians, assessments, routes, stops])
+    if (result.error) throw result.error;
   const guardianMap = new Map(
       (guardians.data ?? []).map((row) => [String(row.id), row]),
     ),
