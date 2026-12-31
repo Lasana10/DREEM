@@ -22,3 +22,6 @@ The original LearnerMigrationPreflight accepts custom source columns for ID, ful
 
 ## Cache rotation
 Local full suite passed 243 tests in 67 files. Inspection of the built service worker at d72af2e identified a static cache key caused by a mismatched build marker. Restored the expected marker, made the build reject a missing marker and verified a content-derived key in dist/sw.js. Local production build and field recovery passed after correction. Use the subsequent deployment for offline acceptance.
+
+## Search resource use
+Workspace search now retains only the requested top results while scanning. Stable score and title ordering is preserved, including ties. Focused scale tests cover 10,000 records and invalid limits. No dependencies added. Latest staging and CI evidence should be checked against the branch head before release.
