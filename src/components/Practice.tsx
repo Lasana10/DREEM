@@ -3,7 +3,8 @@ import {practice,topics} from "../lib/practice";
 import type {QuestionDraft,QuestionItem} from "../lib/questionBank";
 import type {CurriculumOutcomeSummary} from "../domain/types";
 
-export default function Practice({outcome,items,save,disabled}:{outcome:CurriculumOutcomeSummary;items:QuestionItem[];save:(q:QuestionDraft)=>Promise<void>;disabled:boolean}){
+export default function Practice({outcome,items,save,disabled,adapt}:{adapt?:(draft:QuestionDraft)=>void;outcome:CurriculumOutcomeSummary;items:QuestionItem[];save:(q:QuestionDraft)=>Promise<void>;disabled:boolean}){
+  const [checked,setChecked]=useState(false);
   const [fr,setFr]=useState(false);
   const [topic,setTopic]=useState(0);
   const [level,setLevel]=useState(0);
@@ -22,9 +23,9 @@ export default function Practice({outcome,items,save,disabled}:{outcome:Curricul
   return <details className="practice">
     <summary>Question Box · Atelier de questions</summary>
     <div className="excellence-register-fields">
-      <label>Language / Langue<select value={Number(fr)} onChange={e=>setFr(e.target.value==="1")}><option value="0">English</option><option value="1">Français</option></select></label>
-      <label>{t("Skill","Compétence")}<select value={topic} onChange={e=>{setTopic(+e.target.value);setSupport(0);}}>{topics.map((a,i)=><option key={i} value={i}>{a[Number(fr)]}</option>)}</select></label>
-      {topic<2&&<label>{t("Number range","Plage de nombres")}<select value={level} onChange={e=>setLevel(+e.target.value)}>{["4–20","15–42","32–70","55–104"].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></label>}
+      <label>Language / Langue<select value={Number(fr)} onChange={e=>{setChecked(false);setFr(e.target.value==="1")}}><option value="0">English</option><option value="1">Français</option></select></label>
+      <label>{t("Skill","Compétence")}<select value={topic} onChange={e=>{setChecked(false);setTopic(+e.target.value);setSupport(0);}}>{topics.map((a,i)=><option key={i} value={i}>{a[Number(fr)]}</option>)}</select></label>
+      {topic<2&&<label>{t("Number range","Plage de nombres")}<select value={level} onChange={e=>{setChecked(false);setLevel(+e.target.value)}}>{["4–20","15–42","32–70","55–104"].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></label>}
     </div>
     <p>{outcome.code} · {fr?outcome.titleFr||outcome.titleEn:outcome.titleEn}</p>
     <strong>{variant+1}/12 · {q.questionText}</strong>
@@ -34,9 +35,11 @@ export default function Practice({outcome,items,save,disabled}:{outcome:Curricul
     </select></label>
     <p aria-live="polite">{actions[support]}</p>
     <p>{t("Supplementary material. Check class, subject and objective before saving.","Ressource complémentaire. Vérifier la classe, la matière et l’objectif avant enregistrement.")}</p>
+    <label><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> {t("I checked this version against the objective and the class level.","J’ai vérifié cette version au regard de l’objectif et du niveau de la classe.")}</label>
     <div className="excellence-question-actions">
-      <button type="button" onClick={()=>setVariant((variant+1)%12)}>{t("Next version","Version suivante")}</button>
-      <button type="button" disabled={disabled||duplicate} onClick={()=>void save(q)}>{duplicate?t("Already listed","Déjà présente"):t("Save draft for this objective","Enregistrer le brouillon pour cet objectif")}</button>
+      {adapt&&<button type="button" disabled={disabled||!checked} onClick={()=>adapt(q)}>{t("Adapt in editor","Adapter dans l’éditeur")}</button>}
+      <button type="button" onClick={()=>{setChecked(false);setVariant((variant+1)%12)}}>{t("Next version","Version suivante")}</button>
+      <button type="button" disabled={disabled||duplicate||!checked} onClick={()=>void save(q)}>{duplicate?t("Already listed","Déjà présente"):t("Save draft for this objective","Enregistrer le brouillon pour cet objectif")}</button>
     </div>
   </details>;
 }

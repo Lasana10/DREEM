@@ -16,7 +16,7 @@ export default function QuestionBankWorkspace({workspace,teacher,reviewer}:{work
  const activeAssignments=workspace.academics.assignments.filter(a=>a.status==="active"&&(reviewer||a.teacherUserId===workspace.viewer.id));
  const outcomeIds=useMemo(()=>new Set(activeAssignments.flatMap(a=>workspace.academics.curriculumOutcomes.filter(o=>o.status==="active"&&o.academicYearId===a.academicYearId&&o.classId===a.classId&&o.subjectId===a.subjectId).map(o=>o.id))),[activeAssignments,workspace.academics.curriculumOutcomes]);
  const outcomes=workspace.academics.curriculumOutcomes.filter(o=>outcomeIds.has(o.id));
- const currentOutcome=outcomes.find(o=>o.id===selected)??outcomes[0];
+ const currentOutcome=selected?outcomes.find(o=>o.id===selected):outcomes[0];
  const reload=useCallback(async()=>{setLoading(true);try{setItems(await fetchQuestionBank());setError("");}catch(reason){setError(userFacingError(reason,"The question bank could not be loaded. Its database migration may be pending."));}finally{setLoading(false);}},[]);
  useEffect(()=>{void reload();},[reload]);
  const visible=items.filter(item=>filter==="all"||item.status===filter);
@@ -44,9 +44,26 @@ export default function QuestionBankWorkspace({workspace,teacher,reviewer}:{work
   {error&&<p role="alert" className="form-status error">{error}</p>}{message&&<p role="status" className="form-status success">{message}</p>}
   {teacher&&<div className="excellence-question-author"><h3>{editing?"Edit returned question":"Prepare an assessment question"}</h3>
    {outcomes.length===0?<p className="excellence-register-status">No active curriculum objective is assigned to your classes yet. Academic leadership must approve and assign a curriculum before questions can be authored.</p>:
-   <form key={editing?.id??"new"} onSubmit={save}>
-    <label>Curriculum objective<select value={currentOutcome?.id??""} onChange={e=>setSelected(e.target.value)}>{outcomes.map(o=><option value={o.id} key={o.id}>{o.code} · {o.titleEn}</option>)}</select></label>
-    {!editing&&currentOutcome&&<Practice key={currentOutcome.id} outcome={currentOutcome} items={items} disabled={busy||loading||!!error} save={async draft=>{
+   <form id="question-author" key={editing?.id??"new"} onSubmit={save}>
+    <label>Curriculum objective<select disabled={busy} value={currentOutcome?.id??""} onChange={e=>{
+     const form=e.currentTarget.form;
+     if(form&&new FormData(form).get("question")&&!window.confirm("Move this draft to another objective? · Changer l’objectif de ce brouillon ?"))return;
+     setSelected(e.target.value);
+    }}>{!currentOutcome&&<option value="" disabled>Select an active objective</option>}{outcomes.map(o=><option value={o.id} key={o.id}>{o.code} · {o.titleEn}</option>)}</select></label>
+    {!editing&&currentOutcome&&<Practice key={currentOutcome.id} outcome={currentOutcome} items={items} adapt={draft=>{
+       const form=document.getElementById("question-author") as HTMLFormElement|null;
+       if(!form)return;
+       const controls=["question","answer","guide","source","choices"];
+       const previous=new FormData(form);
+       if(controls.some(key=>previous.get(key))&&!window.confirm("Replace your draft? · Remplacer votre brouillon ?"))return;
+       setType("short_answer");
+       for(const [key,value] of Object.entries({question:draft.questionText,answer:draft.answerKey,points:String(draft.points),guide:draft.markingGuide,source:draft.sourceReference+" · Adapted / Adapté",language:draft.language,difficulty:draft.difficulty})){
+         const field=form.elements.namedItem(key);
+         if(field instanceof HTMLInputElement||field instanceof HTMLTextAreaElement||field instanceof HTMLSelectElement)field.value=value;
+       }
+       form.querySelector("textarea[name=question]")?.scrollIntoView?.({block:"center"});
+       form.querySelector<HTMLTextAreaElement>("textarea[name=question]")?.focus();
+    }} disabled={busy||loading||!!error} save={async draft=>{
       setBusy(true);setMessage("");
       try{await saveQuestionDraft(draft);await reload();setMessage("Draft saved for review · Brouillon enregistré pour révision");}
       catch(reason){setError(userFacingError(reason,"Save unconfirmed · Enregistrement non confirmé"));}
