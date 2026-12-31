@@ -1,16 +1,27 @@
 import { ChevronLeft, ChevronRight, Search, UsersRound } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { LearnerSummary, Role, SchoolBrand } from "../domain/types";
 import type { AuthorityScope } from "../lib/authority";
 import { loadLearnerDirectoryPage } from "../lib/learnerDirectory";
 import { userFacingError } from "../lib/userFacingError";
 import LearnersWorkspace from "./LearnersWorkspace";
 
-export default function LearnerDirectoryWorkspace({brand,role,authorityScopes,initialLearners=[]}:{brand:SchoolBrand;role:Role;authorityScopes?:AuthorityScope[];initialLearners?:LearnerSummary[]}){
+export default function LearnerDirectoryWorkspace({brand,role,authorityScopes,initialLearners=[],initialQuery=""}:{brand:SchoolBrand;role:Role;authorityScopes?:AuthorityScope[];initialLearners?:LearnerSummary[];initialQuery?:string}){
   const[rows,setRows]=useState<LearnerSummary[]>(initialLearners),[total,setTotal]=useState(initialLearners.length),[page,setPage]=useState(0),[query,setQuery]=useState(""),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const pageSize=50;
-  const load=useCallback(async(nextPage:number,nextQuery:string)=>{setBusy(true);setError("");try{const result=await loadLearnerDirectoryPage({page:nextPage,pageSize,query:nextQuery});setRows(result.rows);setTotal(result.total);setPage(result.page);}catch(reason){setError(userFacingError(reason,"The learner directory could not be loaded. Check your connection and try again."));}finally{setBusy(false);}},[]);
-  useEffect(()=>{void load(0,"");},[load]);
+  const request=useRef(0);
+  const load=useCallback(async(nextPage:number,nextQuery:string)=>{
+    const current=++request.current;
+    setBusy(true);setError("");
+    try{
+      const result=await loadLearnerDirectoryPage({page:nextPage,pageSize,query:nextQuery});
+      if(current!==request.current)return;
+      setRows(result.rows);setTotal(result.total);setPage(result.page);
+    }catch(reason){
+      if(current===request.current)setError(userFacingError(reason,"The learner directory could not be loaded. Check your connection and try again."));
+    }finally{if(current===request.current)setBusy(false);}
+  },[]);
+  useEffect(()=>{const counter=request;setDraft(initialQuery);setQuery(initialQuery);void load(0,initialQuery);return()=>{counter.current++;};},[load,initialQuery]);
   function search(event:FormEvent){event.preventDefault();const next=draft.trim();setQuery(next);void load(0,next);}
   const from=total?Math.min(total,page*pageSize+1):0,to=Math.min(total,(page+1)*pageSize),hasPrev=page>0,hasNext=(page+1)*pageSize<total;
   return <div className="learner-directory-workspace">

@@ -25,3 +25,6 @@ Local full suite passed 243 tests in 67 files. Inspection of the built service w
 
 ## Search resource use
 Workspace search now retains only the requested top results while scanning. Stable score and title ordering is preserved, including ties. Focused scale tests cover 10,000 records and invalid limits. No dependencies added. Latest staging and CI evidence should be checked against the branch head before release.
+
+### Learner search handoff
+Workspace search now opens the learner directory filtered by the selected learner's matricule or name. Directory requests ignore stale responses when the query changes. A component test covers the handoff and response ordering. Other record kinds still navigate to their workspace rather than a specific record.

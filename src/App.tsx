@@ -42,6 +42,7 @@ import { userFacingError } from "./lib/userFacingError";
 
 function WorkspaceApp() {
   const [view, setView] = useState<ViewKey>("command");
+  const [learnerSearch,setLearnerSearch]=useState("");
   const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState("");
   const [bootstrap, setBootstrap] = useState<BootstrapStatus | null>(null);
@@ -97,13 +98,13 @@ function WorkspaceApp() {
   const isSchoolLeadership=canAuthority(workspace.viewer,"institutional_leadership")||canAuthority(workspace.viewer,"academics_approval")||canAuthority(workspace.viewer,"admissions_decision")||canAuthority(workspace.viewer,"finance_approval")||canAuthority(workspace.viewer,"transport_management");
 
   return <>
-    <Shell brand={workspace.brand} viewer={workspace.viewer} view={view} onView={setView} signalCount={workspace.signals.filter((item) => item.status === "new").length} onFeedback={openFeedback} searchItems={buildWorkspaceSearchIndex(workspace)}>
+    <Shell brand={workspace.brand} viewer={workspace.viewer} view={view} onView={next=>{setLearnerSearch("");setView(next);}} onSearchResult={item=>{setLearnerSearch(item.kind==="learner"?item.subtitle.split(" · ")[0]||item.title:"");setView(item.view as ViewKey);}} signalCount={workspace.signals.filter((item) => item.status === "new").length} onFeedback={openFeedback} searchItems={buildWorkspaceSearchIndex(workspace)}>
       {view === "command" && (workspace.viewer.role === "teacher" ? <TeacherHome workspace={workspace} onNavigate={setView}/> : workspace.viewer.role === "it_admin" ? <TechnicalOperationsHome/> : isSchoolLeadership ? <SchoolCommandCentre workspace={workspace} onNavigate={setView}/> : <CommandView learners={workspace.learners} finance={workspace.finance} pulse={buildOperationalPulse(workspace.learners,workspace.finance,workspace.signals,workspace.cases)} signals={workspace.signals} />)}
       {view === "admissions" && <AdmissionsView workspace={workspace} onRefresh={refreshWorkspace} onOpenLearners={()=>setView("learners")}/>}
       {view === "operations" && (workspace.viewer.role==="teacher"?<TeacherClassroomWorkspace workspace={workspace} onRefresh={refreshWorkspace}/>:<OperationalWorkflowsView workspace={workspace} onInviteStaff={inviteStaff} onUpdateAccess={updateAccessStatus} onEnrolLearner={enrolLearner} onIssueCredential={issueStudentCredential} onRecordAttendance={recordAttendance} onRecordAssessment={recordAssessment} onRefresh={refreshWorkspace} />)}
       {view === "academics" && <AcademicJourneyWorkspace workspace={workspace} onRefresh={refreshWorkspace} onOpenStudio={()=>setView("studio")}/>} 
       {view === "learning" && (workspace.viewer.role === "student" ? <StudentWorkspace workspace={workspace} onRefresh={refreshWorkspace}/> : familyLearning ? <FamilyLearningWorkspace workspace={workspace}/> : <LearningWorkspace workspace={workspace} onRefresh={refreshWorkspace}/>)}
-      {view === "learners" && <LearnerDirectoryWorkspace initialLearners={workspace.learners} brand={workspace.brand} role={workspace.viewer.role} authorityScopes={workspace.viewer.authorityScopes} />}
+      {view === "learners" && <LearnerDirectoryWorkspace initialQuery={learnerSearch} initialLearners={workspace.learners} brand={workspace.brand} role={workspace.viewer.role} authorityScopes={workspace.viewer.authorityScopes} />}
       {view === "credentials" && <CredentialCardStudio workspace={workspace} onRefresh={refreshWorkspace} />}
       {view === "teachers" && <TeacherDevelopmentView teachers={workspace.teachers} />}
       {view === "care" && <CareView workspace={workspace} onRefresh={refreshWorkspace} />}
