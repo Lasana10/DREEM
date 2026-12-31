@@ -31,3 +31,14 @@ describe("existing-school pupil migration preflight",()=>{
   expect(()=>previewLearnerCsv('matricule,full_name,class\nA1,"Unclosed,Class 1')).toThrow(/unclosed/);
  });
 });
+
+import {mapRegister,registerColumns} from "./learnerImportPreview";
+it("projects reordered columns without unrelated data and rejects ambiguous mapping",()=>{
+ const raw='Groupe;Contact;Nom local;Code\nCE1;private;"A, ""B""";001';
+ expect(registerColumns(raw)).toEqual(["Groupe","Contact","Nom local","Code"]);
+ const csv=mapRegister(raw,[3,2,0]);
+ expect(csv).not.toContain("private");
+ expect(previewLearnerCsv(csv).sample).toEqual([{matricule:"001",className:"CE1",fullName:'A, "B"'}]);
+ for(const bad of [[1,1,2],[4,1,2],[0,-1,2],[0,1]])expect(()=>mapRegister(raw,bad)).toThrow();
+ expect(()=>mapRegister(raw+"\nshort;row",[3,2,0])).toThrow();
+});

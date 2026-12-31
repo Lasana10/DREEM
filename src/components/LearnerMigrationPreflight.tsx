@@ -1,6 +1,6 @@
 import {useState,type ChangeEvent} from "react";
 import {FileSpreadsheet,ShieldCheck} from "lucide-react";
-import {previewLearnerCsv,type LearnerImportPreview} from "../lib/learnerImportPreview";
+import {mapRegister,registerColumns,previewLearnerCsv,type LearnerImportPreview} from "../lib/learnerImportPreview";
 import {userFacingError} from "../lib/userFacingError";
 import {fetchSchoolRegistryIndex,parsePupilCsvForReconciliation,reconcilePupils,verifiedNewPupilCandidates,importVerifiedPupils,type RegistryReconciliation,type ImportedPupil} from "../lib/pupilRegistryReconciliation";
 import {supabase} from "../lib/supabase";
@@ -19,14 +19,24 @@ export default function LearnerMigrationPreflight(){
  const [confirmation,setConfirmation]=useState("");
  const [importing,setImporting]=useState(false);
  const [completion,setCompletion]=useState("");
+ const [source,setSource]=useState(""),[headers,setHeaders]=useState<string[]>([]);
+ const [mapping,setMapping]=useState([-1,-1,-1]);
+ const [reviewScope,setReviewScope]=useState("");
+ function remap(){
+  setReconciliation(null);setImportCandidates([]);setImportKey("");setConfirmation("");setCompletion("");setCsv("");setPreview(null);
+  try{
+   const projected=mapRegister(source,mapping);
+   setPreview(previewLearnerCsv(projected));setCsv(projected);setError("");
+  }catch{setError("Select three distinct columns and check row widths. · Choisir trois colonnes distinctes et vérifier les lignes.");}
+ }
  async function inspect(event:ChangeEvent<HTMLInputElement>){
-  const file=event.currentTarget.files?.[0];setPreview(null);setError("");setReconciliation(null);setCsv("");setImportCandidates([]);setImportKey("");setConfirmation("");setCompletion("");
+  const input=event.currentTarget,file=input.files?.[0];input.value="";setHeaders([]);setSource("");setMapping([-1,-1,-1]);setPreview(null);setError("");setReconciliation(null);setCsv("");setImportCandidates([]);setImportKey("");setConfirmation("");setCompletion("");
   if(!file)return;
-  if(file.size>3*1024*1024){setError("CSV must be 3 MB or smaller for this local preview. Split large exports by class.");event.currentTarget.value="";return;}
+  if(file.size>3*1024*1024){setError("CSV must be 3 MB or smaller for this local preview. Split large exports by class.");return;}
   setLoading(true);
-  try{const contents=await file.text();setPreview(previewLearnerCsv(contents));setCsv(contents);}
+  try{const contents=await file.text();setSource(contents);try{setHeaders(registerColumns(contents));}catch{setHeaders([])}setPreview(previewLearnerCsv(contents));setCsv(contents);}
   catch(reason){setError(userFacingError(reason,"This CSV could not be inspected. Nothing was imported."));}
-  finally{setLoading(false);event.currentTarget.value="";}
+  finally{setLoading(false);}
  }
  async function compare(){
   if(!csv||!preview)return;
@@ -45,7 +55,7 @@ export default function LearnerMigrationPreflight(){
    setReconciliation(result);
    if(result.newCandidates>0&&result.newCandidates<=200&&result.issues.every(issue=>issue.kind==="existing")){
     setImportCandidates(verifiedNewPupilCandidates(sourceRows,registry,availableClasses));
-    setImportKey(crypto.randomUUID());
+    setReviewScope(JSON.stringify([context.schoolId,context.userId]));setImportKey(crypto.randomUUID());
    }
   }catch(reason){setError(userFacingError(reason,"Registry reconciliation failed. No records were imported."));}
   finally{setReconciling(false);}
@@ -60,6 +70,7 @@ export default function LearnerMigrationPreflight(){
    if(!supabase)throw new Error("School database is unavailable.");
    const context=await resolveActiveSchoolContext();
    if(!["platform_founder","school_owner","principal","administrator"].includes(context.role))throw new Error("Only school administration can authorise pupil import.");
+   if(JSON.stringify([context.schoolId,context.userId])!==reviewScope)throw Error("The school or reviewer changed. Compare the register again.");
    const {data:classes,error:classesError}=await supabase.from("dreem_classes").select("name").eq("school_id",context.schoolId).limit(1000);
    if(classesError)throw classesError;
    const latest=await fetchSchoolRegistryIndex();
@@ -74,8 +85,24 @@ export default function LearnerMigrationPreflight(){
  return <section className="panel" aria-label="Existing school learner import preflight">
   <div className="panel-title"><FileSpreadsheet/><div><span>EXISTING SCHOOL TRANSITION</span><h3>Check your pupil export before migration</h3><p>Inspect a CSV file privately on this device. DREEM inspects the file locally. An authorised administrator may subsequently import only reconciled NEW pupils, after explicit approval.</p></div></div>
   <div className="settings-form"><label>Choose a CSV exported from your existing system
-   <input type="file" accept=".csv,text/csv,text/plain" onChange={event=>void inspect(event)} disabled={loading}/>
+   <input type="file" accept=".csv,text/csv,text/plain" onChange={event=>void inspect(event)} disabled={loading||reconciling||importing}/>
   </label><p className="quiet-note">Include existing matricule, pupil name and class. A column for guardian phone can be included but never establishes parent access automatically. Excel spreadsheets should first be exported as CSV.</p></div>
+  {headers.length>0&&<details open={!preview}>
+   <summary>Match your columns · Associer les colonnes</summary>
+   <fieldset disabled={loading||importing||reconciling} className="settings-form">
+    <legend>Local preview · Aperçu local</legend>
+    {["Matricule","Pupil name · Nom complet","Class · Classe"].map((label,i)=><label key={label}>{label}
+     <select value={mapping[i]} onChange={e=>{
+       setMapping(mapping.map((v,j)=>j===i?Number(e.target.value):v));
+       setPreview(null);setCsv("");setReconciliation(null);setImportCandidates([]);setImportKey("");setConfirmation("");setCompletion("");setError("");
+     }}>
+      <option value="-1">Choose · Choisir</option>
+      {headers.map((h,j)=><option key={j} value={j}>{j+1} · {h.slice(0,90)}</option>)}
+     </select>
+    </label>)}
+    <button type="button" onClick={remap}>Preview mapping · Vérifier la correspondance</button>
+   </fieldset>
+  </details>}
   {loading?<p role="status">Checking file on this device…</p>:null}
   {error?<p className="form-status error" role="alert">{error}</p>:null}
   {completion?<p className="form-status success" role="status">{completion}</p>:null}
@@ -86,6 +113,10 @@ export default function LearnerMigrationPreflight(){
     <article><span>CHECKS TO REVIEW</span><strong>{preview.warnings.length}</strong><small>first 100 listed</small></article>
    </div>
    <p className="quiet-note"><ShieldCheck size={15}/> Local preflight only. The next step is a separately authorised server-side match against the school's existing registry, with preview, approvals, reconciliation and rollback. No data was sent to DREEM.</p>
+   <div style={{overflowX:"auto"}}><table><caption>First valid records · Premières lignes valides</caption>
+    <thead><tr><th>Matricule</th><th>Name · Nom</th><th>Class · Classe</th></tr></thead>
+    <tbody>{preview.sample.map(row=><tr key={row.matricule}><td>{row.matricule}</td><td>{row.fullName}</td><td>{row.className}</td></tr>)}</tbody>
+   </table></div>
    <p><strong>Recognised fields:</strong> {preview.mappedFields.join(", ")}</p>
    <div className="card-actions"><button type="button" disabled={loading||reconciling||importing||!csv||preview.warnings.length>0} onClick={()=>void compare()}>{reconciling?"Comparing existing school IDs…":"Compare against school registry"}</button></div>
    {reconciliation&&<section aria-label="Pupil migration reconciliation results">
