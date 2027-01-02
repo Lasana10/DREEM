@@ -37,7 +37,7 @@ const BeforeShell=before&&variants["../src/components/Shell.before.tsx"]?(await 
 if(!before)await import("../src/institution-convergence.css");
 const workspace:WorkspaceData={
  viewer:{id:role==="teacher"?"t1":"lead",name:role==="teacher"?"Demo Teacher A":"Demo Leader",email:"synthetic@example.test",role,authorityScopes:legacyAuthorityScopes(role)},
- brand:demoBrand,setup:demoSetup,operations:{invitations:[],memberships:[{id:"synthetic-teacher",profileId:"t1",name:"Demo Teacher A",role:"teacher",status:"approved"}],recentAttendance:0,recentAssessments:0},learners:demoLearners,teachers:demoTeachers,signals:demoSignals,cases:demoStudentCases,admissions:[{...demoAdmissions[0],status:"under_review"}],academics:demoAcademics,transport:demoTransport,finance:demoFinance,
+ brand:demoBrand,setup:demoSetup,operations:{invitations:[],memberships:[{id:"synthetic-teacher",profileId:"t1",name:"Demo Teacher A",role:"teacher",status:"approved"}],recentAttendance:0,recentAssessments:0},learners:demoLearners,teachers:demoTeachers,signals:demoSignals,cases:demoStudentCases,admissions:[{...demoAdmissions[0],status:"under_review"}],academics:params.has("carryover")?{...demoAcademics,assignments:[...demoAcademics.assignments,{...demoAcademics.assignments[0],id:"synthetic-term-2",termId:"term-2"}]}:demoAcademics,transport:demoTransport,finance:demoFinance,
 };
 function Fixture(){
  const [view,setView]=useState<ViewKey>(params.get("view")==="academics"?"academics":params.get("view")==="operations"?"operations":before&&role==="teacher"?"command":defaultWorkspaceView(workspace.viewer));

@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {demoSetup,demoAcademics} from "../domain/demo";
-import {termContinuity,datesWithinTerm,termOwnershipGaps} from "./termContinuity";
+import {termContinuity,datesWithinTerm,termOwnershipGaps,termTimetableProposals,timetableConflict} from "./termContinuity";
 import {validateSchoolSetup} from "./schoolSetupSafety";
 import {academicActionMatchesYear} from "./academicReadiness";
 describe("semester continuity",()=>{
@@ -20,6 +20,26 @@ describe("semester continuity",()=>{
   const a=demoAcademics.assignments[0];
   expect(termOwnershipGaps([a,{...a,id:"target",termId:target.id}],source,target)).toEqual([]);
   expect(termOwnershipGaps([a],source,{...target,academicYearId:"different"})).toEqual([]);
+ });
+ it("prepares prior periods only after a new assignment, without duplicating scheduled periods",()=>{
+  const [source,target]=demoSetup.terms,a=demoAcademics.assignments[0],p=demoAcademics.timetable[0];
+  const next={...a,id:"new-assign",termId:target.id};
+  expect(termTimetableProposals([a],[p],source,target)).toEqual([]);
+  expect(termTimetableProposals([a,next],[p],source,target)).toEqual([{period:p,assignment:next,conflict:false}]);
+  const copied={...p,id:"new-period",assignmentId:next.id,effectiveFrom:target.startsOn,effectiveTo:target.endsOn};
+  expect(termTimetableProposals([a,next],[p,copied],source,target)).toEqual([]);
+  const other={...next,id:"other",subjectId:"other-subject"};
+  expect(termTimetableProposals([a,next,other],[p,{...copied,assignmentId:other.id}],source,target)[0]?.conflict).toBe(true);
+ });
+ it("rechecks actual timetable edits against matching room, teacher and class intervals",()=>{
+  const [source,target]=demoSetup.terms,a=demoAcademics.assignments[0],p=demoAcademics.timetable[0];
+  const next={...a,id:"target",termId:target.id};
+  const unrelated={...next,id:"unrelated",classId:"another-class",teacherUserId:"other-teacher"};
+  const booked={...p,id:"booking",assignmentId:unrelated.id,effectiveFrom:target.startsOn,effectiveTo:target.endsOn};
+  const draft={...booked,assignmentId:next.id,room:" room 4a "};
+  expect(timetableConflict([a,next,unrelated],[booked],draft)?.id).toBe("booking");
+  expect(timetableConflict([a,next,unrelated],[booked],{...draft,startsAt:booked.endsAt,endsAt:"09:30"})).toBeUndefined();
+  expect(timetableConflict([a,next,unrelated],[booked],{...draft,effectiveFrom:source.startsOn,effectiveTo:source.endsOn})).toBeUndefined();
  });
  it("blocks overlapping terms and duplicate order indices",()=>{
   const setup={...demoSetup,terms:demoSetup.terms.map((t,i)=>i===1?{...t,startsOn:"2026-12-18",orderIndex:1}:t)};

@@ -51,6 +51,15 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"academic mobile overflow");
   await page.screenshot({path:out+"/semester-preparation-"+width+".png",fullPage:true});
   await ownership.screenshot({path:out+"/semester-assignment-"+width+".png"});
+  await page.goto(root+"?role=principal&view=academics&carryover=1");
+  const timetable=page.getByRole("region",{name:"Term preparation"});
+  await timetable.getByText("Review previous timetable").click();
+  await timetable.getByRole("button",{name:"Prepare period"}).click();
+  const schedule=page.locator("#academic-stage-3");
+  assert.equal(await schedule.getByLabel("Teaching assignment",{exact:true}).inputValue(),"synthetic-term-2");
+  assert.equal(await schedule.getByLabel("Effective from").inputValue(),"2027-01-04");
+  assert.equal(await schedule.getByLabel("Effective to").inputValue(),"2027-03-31");
+  await schedule.screenshot({path:out+"/semester-timetable-"+width+".png"});
   await page.goto(root+"?role=teacher");
   await page.getByText("No teaching assignment for Term 2.",{exact:false}).waitFor();
   await page.goto(root+"?role=teacher&view=operations");
