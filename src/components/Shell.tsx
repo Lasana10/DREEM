@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Role, SchoolBrand } from "../domain/types";
 import type { AuthorityScope } from "../lib/authority";
 import { allowedWorkspaceViews } from "../lib/access";
-import { pendingOfflineCount } from "../lib/offlineOutbox";
+import { loadOfflineQueueSummary, type OfflineQueueSummary } from "../lib/offlineOutbox";
 import { searchWorkspace, type WorkspaceSearchItem } from "../lib/workspaceSearch";
 import { roleAppIdentity } from "../lib/roleApp";
 import { loadReleaseManifest, releaseAlignment, type DreemReleaseManifest } from "../lib/releaseManifest";
@@ -85,7 +85,7 @@ function roleLabel(role:Role){return role.replaceAll("_"," ").replace(/\b\w/g,l=
 function labelFor(role:Role,id:ViewKey){return roleViewLabels[role]?.[id]??nav.find(item=>item.id===id)?.label??"Workspace";}
 function frenchLabelFor(role:Role,id:ViewKey){return frenchRoleViewLabels[role]?.[id]??frenchViewLabels[id]??"Espace";}
 
-export default function Shell({brand,viewer,view,onView,signalCount,onFeedback,searchItems=[],children}:{brand:SchoolBrand;viewer:{id?:string;name:string;email:string;role:Role;positionTitle?:string;authorityScopes?:AuthorityScope[]};view:ViewKey;onView:(view:ViewKey)=>void;signalCount:number;onFeedback:()=>void;searchItems?:WorkspaceSearchItem[];children:ReactNode}){
+export default function Shell({brand,viewer,view,onView,signalCount,onFeedback,onSearchResult,searchItems=[],children}:{brand:SchoolBrand;viewer:{id?:string;name:string;email:string;role:Role;positionTitle?:string;authorityScopes?:AuthorityScope[]};view:ViewKey;onView:(view:ViewKey)=>void;signalCount:number;onFeedback:()=>void;onSearchResult?:(item:WorkspaceSearchItem)=>void;searchItems?:WorkspaceSearchItem[];children:ReactNode}){
  const appIdentity=roleAppIdentity(viewer.role);
  const {language,toggle,text}=useLanguage();
  const displayLabel=(id:ViewKey)=>language==="fr"?frenchLabelFor(viewer.role,id):labelFor(viewer.role,id);
@@ -95,40 +95,50 @@ export default function Shell({brand,viewer,view,onView,signalCount,onFeedback,s
  const desktopPrimaryIds=primaryDesktopViews[viewer.role]??visibleNav.slice(0,6).map(item=>item.id);
  const desktopPrimary=desktopPrimaryIds.map(id=>visibleNav.find(item=>item.id===id)).filter((item):item is NavItem=>Boolean(item));
  const desktopSecondary=visibleNav.filter(item=>!desktopPrimaryIds.includes(item.id));
+ const secondaryGroups=[
+  {en:"Academic & people",fr:"Pédagogie et personnes",ids:["academics","learning","learners","teachers","care","admissions"]},
+  {en:"Campus & administration",fr:"Campus et administration",ids:["operations","credentials","transport","finance","signals","command"]},
+ ];
+ const related:Partial<Record<ViewKey,ViewKey[]>>={admissions:["learners","credentials","care"],operations:["academics","learning","teachers","learners"],academics:["operations","learning","teachers","learners"],learning:["operations","academics","learners","care"],learners:["admissions","care","credentials","learning"],credentials:["learners","transport"],teachers:["academics","operations","learning"],care:["learners","learning","signals"],finance:["learners","admissions","signals"],transport:["credentials","learners","signals"],signals:["care","operations","learners"],studio:["operations","academics","admissions"]};
+ const relatedItems=(related[view]??[]).filter(id=>allowed.includes(id));
  const primaryIds=primaryMobileViews[viewer.role]??visibleNav.slice(0,4).map(item=>item.id);
  const mobilePrimary=primaryIds.map(id=>visibleNav.find(item=>item.id===id)).filter((item):item is NavItem=>Boolean(item));
  const mobileMore=visibleNav.filter(item=>!primaryIds.includes(item.id));
- const[online,setOnline]=useState(navigator.onLine),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[pending,setPending]=useState(0),[query,setQuery]=useState(""),[release,setRelease]=useState<DreemReleaseManifest|null>(null);
+ const[online,setOnline]=useState(navigator.onLine),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[queue,setQueue]=useState<{actorId:string;summary:OfflineQueueSummary|null}|null>(null),[query,setQuery]=useState(""),[release,setRelease]=useState<DreemReleaseManifest|null>(null);
  useEffect(()=>{let active=true;loadReleaseManifest().then(value=>active&&setRelease(value)).catch(()=>active&&setRelease(null));return()=>{active=false;};},[]);
- useEffect(()=>{let active=true;const refresh=()=>{if(viewer.id)pendingOfflineCount({actorId:viewer.id}).then(value=>active&&setPending(value)).catch(()=>{});};const connect=()=>{setOnline(true);refresh();},disconnect=()=>setOnline(false);window.addEventListener("online",connect);window.addEventListener("offline",disconnect);window.addEventListener("dreem:outbox-changed",refresh);refresh();return()=>{active=false;window.removeEventListener("online",connect);window.removeEventListener("offline",disconnect);window.removeEventListener("dreem:outbox-changed",refresh);};},[viewer.id]);
- const connectivity=!online?(pending?("Offline · "+pending+" queued"):"Offline"):(pending?(pending+" pending sync"):"Synced");
+ useEffect(()=>{let active=true;const refresh=()=>{if(viewer.id){const actorId=viewer.id;loadOfflineQueueSummary({actorId}).then(summary=>active&&setQueue({actorId,summary})).catch(()=>active&&setQueue({actorId,summary:null}));}};const connect=()=>{setOnline(true);refresh();},disconnect=()=>setOnline(false);window.addEventListener("online",connect);window.addEventListener("offline",disconnect);window.addEventListener("dreem:outbox-changed",refresh);refresh();return()=>{active=false;window.removeEventListener("online",connect);window.removeEventListener("offline",disconnect);window.removeEventListener("dreem:outbox-changed",refresh);};},[viewer.id]);
+ const summary=queue?.actorId===viewer.id?queue?.summary:null;
+ const connection=online?text("Online","En ligne"):text("Offline","Hors ligne");
+ const connectivity=summary
+   ? [connection,summary.pending?text(summary.pending+" pending",summary.pending+" en attente"):"",summary.review?text(summary.review+" need review",summary.review+" à vérifier"):""].filter(Boolean).join(" · ")
+   : connection+" · "+text("sync unverified","synchro non vérifiée");
  const releaseState=releaseAlignment(release);
  const normalizedQuery=query.trim().toLowerCase();
  const navResults=normalizedQuery?visibleNav.filter(item=>[displayLabel(item.id),item.label,item.keywords??""].join(" ").toLowerCase().includes(normalizedQuery)).slice(0,4):[];
  const recordResults=normalizedQuery?searchWorkspace(searchItems.filter(item=>allowed.includes(item.view as ViewKey)),normalizedQuery,8):[];
  const open=(id:ViewKey)=>{onView(id);setQuery("");};
- const NavButton=({item}:{item:NavItem})=><button key={item.id} className={view===item.id?"active":""} onClick={()=>open(item.id)}><item.icon size={18}/><span>{displayLabel(item.id)}</span>{item.id==="signals"&&signalCount>0?<b>{signalCount}</b>:null}</button>;
- return <main className="shell" style={{"--brand":brand.primaryColor,"--accent":brand.accentColor} as React.CSSProperties}>
+ const NavButton=({item}:{item:NavItem})=><button key={item.id} className={view===item.id?"active":""} aria-current={view===item.id?"page":undefined} onClick={()=>open(item.id)}><item.icon size={18}/><span>{displayLabel(item.id)}</span>{item.id==="signals"&&signalCount>0?<b>{signalCount}</b>:null}</button>;
+ return <main className="shell dreem-institution" data-role={viewer.role} style={{"--brand":brand.primaryColor,"--accent":brand.accentColor} as React.CSSProperties}>
   <aside className="sidebar">
-    <div className="brand"><span>D</span><div><strong>{appIdentity.name}</strong><small>{appIdentity.description}</small></div></div>
+    <div className="brand"><span className="dreem-monogram">D</span><div><strong>DREEM</strong><small>{text("Institution OS","Système institutionnel")}</small></div></div>
     <div className="school"><span>{brand.logoUrl?<img src={brand.logoUrl} alt=""/>:brand.shortName}</span><div><strong>{brand.name}</strong><small><Building2 size={11}/>{brand.city} · {brand.subsystem}</small></div></div>
     <nav className="role-nav">
-      <div className="nav-context"><small>YOUR WORK</small><strong>{viewer.positionTitle||roleLabel(viewer.role)}</strong></div>
+      <div className="nav-context"><small>{text("YOUR WORKSPACE","VOTRE ESPACE")}</small><strong>{viewer.positionTitle||roleLabel(viewer.role)}</strong></div>
       <div className="nav-primary">{desktopPrimary.map(item=><NavButton key={item.id} item={item}/>)}</div>
-      {desktopSecondary.length?<details className="nav-more" open={desktopSecondary.some(item=>item.id===view)?true:undefined}><summary><Menu size={17}/><span>More school work</span><small>{desktopSecondary.length}</small></summary><div>{desktopSecondary.map(item=><NavButton key={item.id} item={item}/>)}</div></details>:null}
+      {desktopSecondary.length?<div className="nav-secondary">{secondaryGroups.map(group=>{const items=desktopSecondary.filter(item=>group.ids.includes(item.id));return items.length?<div key={group.en} className="nav-group"><h3>{text(group.en,group.fr)}</h3>{items.map(item=><NavButton key={item.id} item={item}/>)}</div>:null;})}</div>:null}
     </nav>
     <div className="sidebar-bottom"><div className="secure"><ShieldCheck size={17}/><span><strong>{connectivity}</strong><small>{text("Audit trail active","Journal d’audit actif")}</small><small title={release?.databaseContract?`Database ${release.databaseContract}`:"Database release could not be verified"}>{releaseState.label}</small></span></div><div className="account"><CircleUserRound/><span><strong>{viewer.name}</strong><small>{viewer.positionTitle||roleLabel(viewer.role)}</small></span></div></div>
   </aside>
   <section className="workspace"><header>
     <div><span>{appIdentity.shortName} · {brand.shortName||"DREEM"} · {brand.city}</span><h1>{view==="studio"?text("School settings","Paramètres de l’école"):displayLabel(view)}</h1></div>
     <div>
-      <div className="dreem-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={text("Find a workspace or task…","Trouver un espace ou une tâche…")}/>{navResults.length||recordResults.length?<div className="dreem-search-results">{recordResults.length?<><small className="search-section-label">{text("SCHOOL RECORDS","DOSSIERS SCOLAIRES")}</small>{recordResults.map(item=><button key={item.id} onClick={()=>open(item.view as ViewKey)}><Search size={16}/><span><strong>{item.title}</strong><small>{item.subtitle}</small></span><em>{item.kind.replaceAll("_"," ")}</em></button>)}</>:null}{navResults.length?<><small className="search-section-label">{text("WORKSPACES","ESPACES")}</small>{navResults.map(item=><button key={item.id} onClick={()=>open(item.id)}><item.icon size={16}/><span><strong>{displayLabel(item.id)}</strong><small>{item.label===displayLabel(item.id)?item.keywords:item.label}</small></span></button>)}</>:null}</div>:normalizedQuery?<div className="dreem-search-results empty-search"><small>{text("No matching school record or workspace.","Aucun dossier ou espace correspondant.")}</small></div>:null}</div>
-      <span className={"connectivity "+(online?"online":"offline")}>{connectivity}</span>
+      <div className="dreem-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQuery("");}} aria-label={text("Search school records and workspaces","Rechercher des dossiers et espaces")} placeholder={text("Find a workspace or task…","Trouver un espace ou une tâche…")}/>{navResults.length||recordResults.length?<div className="dreem-search-results">{recordResults.length?<><small className="search-section-label">{text("SCHOOL RECORDS","DOSSIERS SCOLAIRES")}</small>{recordResults.map(item=><button key={item.id} onClick={()=>{if(onSearchResult)onSearchResult(item);else onView(item.view as ViewKey);setQuery("");}}><Search size={16}/><span><strong>{item.title}</strong><small>{item.subtitle}</small></span><em>{item.kind.replaceAll("_"," ")}</em></button>)}</>:null}{navResults.length?<><small className="search-section-label">{text("WORKSPACES","ESPACES")}</small>{navResults.map(item=><button key={item.id} onClick={()=>open(item.id)}><item.icon size={16}/><span><strong>{displayLabel(item.id)}</strong><small>{item.label===displayLabel(item.id)?item.keywords:item.label}</small></span></button>)}</>:null}</div>:normalizedQuery?<div className="dreem-search-results empty-search"><small>{text("No matching school record or workspace.","Aucun dossier ou espace correspondant.")}</small></div>:null}</div>
+      <span className={"connectivity "+(online?"online":"offline")} role="status" title={text("Local queue for this signed-in account on this device","File locale du compte connecté sur cet appareil")}>{connectivity}</span>
       <button className="language" onClick={toggle} aria-label={text("Switch to French","Passer en anglais")}>{language==="en"?"FR":"EN"}</button>
       {canOpenStudio&&view!=="studio"?<button className="feedback" onClick={()=>onView("studio")}><Settings2 size={15}/>{text("Settings","Paramètres")}</button>:null}
       <button className="feedback" onClick={onFeedback}><MessageSquareMore size={15}/>{signalCount?text("Messages","Messages"):text("Help","Aide")}</button>
     </div>
-  </header>{children}</section>
+  </header>{relatedItems.length>0&&<nav className="context-path" aria-label={text("Related workflows","Espaces associés")}><span>{text("Related work","Travail associé")}</span>{relatedItems.map(id=><button key={id} type="button" onClick={()=>open(id)}>{displayLabel(id)}</button>)}</nav>}{children}</section>
   {mobileMenuOpen?<div className="mobile-more-backdrop" onClick={()=>setMobileMenuOpen(false)}><section className="mobile-more-menu" aria-label="More DREEM workspaces" onClick={e=>e.stopPropagation()}><header><strong>{text("More","Plus")}</strong><button aria-label="Close" onClick={()=>setMobileMenuOpen(false)}><X/></button></header>{mobileMore.map(item=><button key={item.id} className={view===item.id?"active":""} onClick={()=>{onView(item.id);setMobileMenuOpen(false);}}><item.icon size={19}/><span>{displayLabel(item.id)}</span></button>)}{canOpenStudio?<button className={view==="studio"?"active":""} onClick={()=>{onView("studio");setMobileMenuOpen(false);}}><Settings2 size={19}/><span>{text("Settings","Paramètres")}</span></button>:null}</section></div>:null}
   <nav className="mobile-nav">{mobilePrimary.map(item=><button key={item.id} className={view===item.id?"active":""} onClick={()=>onView(item.id)}><item.icon size={19}/><span>{conciseMobileLabel(displayLabel(item.id))}</span></button>)}{(mobileMore.length>0||canOpenStudio)?<button className={mobileMore.some(item=>item.id===view)||view==="studio"?"active":""} onClick={()=>setMobileMenuOpen(true)}><Menu size={19}/><span>{text("More","Plus")}</span></button>:null}</nav>
  </main>;

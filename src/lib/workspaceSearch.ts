@@ -93,16 +93,31 @@ export function buildWorkspaceSearchIndex(workspace:WorkspaceData):WorkspaceSear
 export function searchWorkspace(items:WorkspaceSearchItem[],query:string,limit=8){
   const tokens=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if(!tokens.length)return [];
-  return items
-    .map(entry=>({entry,score:tokens.reduce((score,token)=>{
-      if(entry.title.toLowerCase().startsWith(token))return score+8;
-      if(entry.title.toLowerCase().includes(token))return score+5;
-      if(entry.subtitle.toLowerCase().includes(token))return score+3;
+  if (!Number.isFinite(limit) || limit < 1) return [];
+  const capacity = Math.floor(limit);
+  const best: Array<{entry:WorkspaceSearchItem;score:number;index:number}> = [];
+  const compare = (a:typeof best[number], b:typeof best[number]) =>
+    b.score-a.score || a.entry.title.localeCompare(b.entry.title) || a.index-b.index;
+  for (let index=0; index<items.length; index++) {
+    const entry=items[index];
+    const title=entry.title.toLowerCase(), subtitle=entry.subtitle.toLowerCase();
+    const score=tokens.reduce((score,token)=>{
+      if(title.startsWith(token))return score+8;
+      if(title.includes(token))return score+5;
+      if(subtitle.includes(token))return score+3;
       if(entry.keywords.includes(token))return score+1;
       return score-4;
-    },0)}))
-    .filter(result=>result.score>0)
-    .sort((a,b)=>b.score-a.score||a.entry.title.localeCompare(b.entry.title))
-    .slice(0,limit)
-    .map(result=>result.entry);
+    },0);
+    if(score<=0)continue;
+    const candidate={entry,score,index};
+    if(best.length===capacity && compare(candidate,best[best.length-1])>=0)continue;
+    let lo=0,hi=best.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(compare(candidate,best[mid])<0)hi=mid;else lo=mid+1;
+    }
+    best.splice(lo,0,candidate);
+    if(best.length>capacity)best.pop();
+  }
+  return best.map(result=>result.entry);
 }

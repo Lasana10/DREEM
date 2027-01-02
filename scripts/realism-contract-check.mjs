@@ -16,7 +16,7 @@ if(!main.includes("RuntimeBoundary"))failures.push("Runtime recovery boundary is
 const errorUtility=fs.readFileSync("src/lib/userFacingError.ts","utf8");
 for(const token of ["TECHNICAL_PATTERN","Nothing has been assumed saved","row-level security","network|fetch|offline|connection"]){if(!errorUtility.includes(token))failures.push(`Safe-error behavior missing: ${token}`)}
 const shell=fs.readFileSync("src/components/Shell.tsx","utf8");
-for(const token of ["pendingOfflineCount","navigator.onLine","pending sync","mobile-nav"]){if(!shell.includes(token))failures.push(`Connectivity/mobile behavior missing: ${token}`)}
+for(const token of ["loadOfflineQueueSummary","navigator.onLine","need review","sync unverified","mobile-nav"]){if(!shell.includes(token))failures.push(`Connectivity/mobile behavior missing: ${token}`)}
 const app=fs.readFileSync("src/App.tsx","utf8");
 for(const token of ["SchoolContextPicker","defaultWorkspaceView","buildWorkspaceSearchIndex","userFacingError"]){if(!app.includes(token))failures.push(`Role/context/recovery behavior missing: ${token}`)}
 const hardenedActions=["src/components/FinanceControlDesk.tsx","src/components/StudentWorkspace.tsx","src/components/FamilyLearningWorkspace.tsx","src/components/CommunicationsWorkspace.tsx","src/components/CareView.tsx"];

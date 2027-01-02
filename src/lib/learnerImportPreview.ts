@@ -59,3 +59,20 @@ export function previewLearnerCsv(source:string,maxRows=10000):LearnerImportPrev
  });
  return{rows:rows.length-1,accepted,warnings:warnings.slice(0,100),headers,mappedFields:Object.keys(indices).filter(k=>indices[k]>=0),sample};
 }
+
+export function registerColumns(source:string){
+ const rows=csvRows(source.replace(/^\uFEFF/,""),10000);
+ if(rows.length<2||rows[0].length<3||rows[0].length>200)throw Error("Expected a register with 3–200 columns.");
+ return rows[0];
+}
+
+/** Project explicitly selected identity fields only. No source cells are evaluated. */
+export function mapRegister(source:string,columns:number[]){
+ const rows=csvRows(source.replace(/^\uFEFF/,""),10000);
+ const width=rows[0]?.length??0;
+ if(rows.length<2||width>200||columns.length!==3||new Set(columns).size!==3||
+    columns.some(i=>!Number.isInteger(i)||i<0||i>=width))throw Error("Select three distinct columns.");
+ if(rows.slice(1).some(row=>row.length!==width))throw Error("Check uneven rows in the source file.");
+ const quote=(s:string)=>'"'+s.replaceAll('"','""')+'"';
+ return ["matricule,full_name,class",...rows.slice(1).map(row=>columns.map(i=>quote(row[i])).join(","))].join("\n");
+}

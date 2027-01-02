@@ -1,3 +1,4 @@
+import WorkingCopy from "./WorkingCopy";
 import {useState} from "react";
 import {blank,deadline,fields,readPlan,totals} from "../lib/project";
 import {useLanguage} from "../lib/useLanguage";
@@ -24,6 +25,7 @@ export default function ProjectDesk(){
    }}/></label>;
   })}</div>
   <dl>{totals(plan).map((v,i)=><div key={i}><dt>{amounts[i]}</dt><dd>{v===null?"—":v.toLocaleString()+" FCFA"}</dd></div>)}</dl>
+  <WorkingCopy title={plan.title} body={[t("Planning draft · No approval or payment","Brouillon · Aucun accord ni paiement"),...fields.flatMap((key,i)=>i&&plan[key]?[labels[i]+" — "+plan[key]+(i>=8&&i<=14?" FCFA":"")]:[]),...totals(plan).flatMap((v,i)=>v===null?[]:[amounts[i]+" — "+v+" FCFA"])].join("\n")}/>
   <footer>
    <button type="button" onClick={()=>download("DREEM.json",JSON.stringify({version:1,plan:valid()}),"application/json")}>{t("Save draft","Exporter")}</button>
    <button type="button" disabled={!plan.title.trim()||!plan.due} onClick={()=>download("DREEM.ics",deadline(valid()),"text/calendar")}>{t("Calendar file","Fichier calendrier")}</button>

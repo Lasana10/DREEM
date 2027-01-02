@@ -12,11 +12,11 @@ import { userFacingError } from "../lib/userFacingError";
 
 type ActionState={tone:"idle"|"success"|"error";message:string};
 
-export default function CareView({workspace,onRefresh}:{workspace:WorkspaceData;onRefresh:()=>Promise<void>}){
+export default function CareView({workspace,onRefresh,initialCaseId}:{workspace:WorkspaceData;onRefresh:()=>Promise<void>;initialCaseId?:string}){
   const [revision,resetReview]=useState(0);
   const [learner,setLearner]=useState(""),[category,setCategory]=useState("learning_support");
   const [state,setState]=useState<ActionState>({tone:"idle",message:""});
-  const [selectedCase,setSelectedCase]=useState(workspace.cases[0]?.id??"");
+  const [selectedCase,setSelectedCase]=useState(initialCaseId ? (workspace.cases.find(item=>item.id===initialCaseId)?.id??"") : (workspace.cases[0]?.id??""));
   const activeCase=workspace.cases.find(item=>item.id===selectedCase);
   const [showNewCase,setShowNewCase]=useState(workspace.cases.length===0);
   const openCases=workspace.cases.filter(item=>!["resolved","closed"].includes(item.status));

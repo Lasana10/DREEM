@@ -77,3 +77,14 @@ describe("Admissions workflow", () => {
     expect(screen.queryByLabelText("Decision note")).not.toBeInTheDocument();
   });
 });
+
+it("opens the selected application and does not substitute another when it is absent",()=>{
+  const second={...demoAdmissions[0],id:"second-application",applicationNumber:"SECOND"};
+  const school={...workspace,admissions:[demoAdmissions[0],second]};
+  const {unmount}=render(<AdmissionsView workspace={school} initialApplicationId={second.id} onRefresh={async()=>{}}/>);
+  expect(screen.getByLabelText("Application")).toHaveValue(second.id);
+  unmount();
+  render(<AdmissionsView workspace={school} initialApplicationId="missing" onRefresh={async()=>{}}/>);
+  expect(screen.getByLabelText("Application")).toHaveValue("");
+  cleanup();
+});

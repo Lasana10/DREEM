@@ -66,3 +66,14 @@ it("links an assisted observation to the selected learner and requires a review 
  await waitFor(()=>expect(openStudentCase).toHaveBeenCalledWith(expect.objectContaining({summary:expect.stringContaining("M1 [goal] · With guidance")})));
  cleanup();
 });
+
+it("opens the requested case without defaulting to another case",()=>{
+  const second={...demoStudentCases[0],id:"second-case",caseNumber:"SECOND"};
+  const school={...workspace,cases:[demoStudentCases[0],second]};
+  const {unmount}=render(<CareView workspace={school} initialCaseId={second.id} onRefresh={async()=>{}}/>);
+  expect(screen.getByLabelText("Working on")).toHaveValue(second.id);
+  unmount();
+  render(<CareView workspace={school} initialCaseId="missing" onRefresh={async()=>{}}/>);
+  expect(screen.getByLabelText("Working on")).toHaveValue("");
+  cleanup();
+});

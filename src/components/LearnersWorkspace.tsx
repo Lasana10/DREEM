@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BadgeCheck, BookOpenCheck, BusFront, CalendarCheck, Camera, CircleDollarSign, FolderHeart, IdCard, Printer, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
 import type { LearnerSummary, Role, SchoolBrand } from "../domain/types";
 import type { AuthorityScope } from "../lib/authority";
@@ -14,10 +14,22 @@ const initials=(name:string)=>name.split(" ").filter(Boolean).map(part=>part[0])
 const readableError=(reason:unknown)=>userFacingError(reason,"The learner record could not be completed. Nothing has been assumed changed. Check your connection or access and try again.");
 
 export default function LearnersWorkspace({learners,brand,role,authorityScopes}:{learners:LearnerSummary[];brand:SchoolBrand;role:Role;authorityScopes?:AuthorityScope[]}){
-  const[selected,setSelected]=useState<LearnerOneFileData|null>(null),[selectedId,setSelectedId]=useState(""),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[photoUrls,setPhotoUrls]=useState<Map<string,string>>(new Map());
+  const[selected,setSelected]=useState<{id:string;data:LearnerOneFileData}|null>(null),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[photoUrls,setPhotoUrls]=useState<Map<string,string>>(new Map());
   useEffect(()=>{let active=true;void loadLearnerPhotoUrls(learners.map(item=>item.id)).then(map=>{if(active)setPhotoUrls(map)}).catch(()=>{if(active)setPhotoUrls(new Map())});return()=>{active=false}},[learners]);
-  async function open(id:string){setBusyId(id);setError("");try{setSelectedId(id);setSelected(await loadLearnerOneFile(id))}catch(reason){setError(readableError(reason))}finally{setBusyId("")}}
-  return <div className="content">{error&&<div className="form-status error" role="alert">{error}</div>}{learners.length===0?<EmptyState title="No learners found" body="No learner matches this page or search. Change the search or complete an accepted admission to create a learner record."/>:<div className="learner-grid">{learners.map(learner=>{const photoUrl=photoUrls.get(learner.id)??learner.photoUrl;return <article className="learner-card" key={learner.id}><div className="learner-head">{photoUrl?<img className="photo" src={photoUrl} alt={`${learner.name} identity`}/>:<span>{initials(learner.name)}</span>}<div><h3>{learner.name}</h3><p>{learner.matricule} · {learner.className}</p></div></div><div className="bars"><Bar label="Academic mastery" value={learner.mastery}/><Bar label="Attendance" value={learner.attendance}/><Bar label="Engagement" value={learner.engagement}/><Bar label="Wellbeing" value={learner.wellbeing}/></div><div className="next"><span>Next follow-up</span><strong>{learner.nextAction}</strong></div><button className="primary" disabled={busyId===learner.id} onClick={()=>open(learner.id)}><FolderHeart/>{busyId===learner.id?"Opening learner record…":"Open learner record"}</button></article>})}</div>}{selected&&selectedId&&<OneFile data={selected} learnerId={selectedId} brand={brand} role={role} authorityScopes={authorityScopes} onClose={()=>{setSelected(null);setSelectedId("")}}/>}</div>}
+  const request=useRef(0);
+  useEffect(()=>{const counter=request;return()=>{counter.current++;};},[]);
+  async function open(id:string){
+    const current=++request.current;
+    setBusyId(id);setError("");setSelected(null);
+    try{
+      const data=await loadLearnerOneFile(id);
+      if(current!==request.current)return;
+      if(data.identity.id!==id)throw new Error("The returned record does not match the requested learner.");
+      setSelected({id,data});
+    }catch(reason){if(current===request.current)setError(readableError(reason));}
+    finally{if(current===request.current)setBusyId("");}
+  }
+  return <div className="content">{error&&<div className="form-status error" role="alert">{error}</div>}{learners.length===0?<EmptyState title="No learners found" body="No learner matches this page or search. Change the search or complete an accepted admission to create a learner record."/>:<div className="learner-grid">{learners.map(learner=>{const photoUrl=photoUrls.get(learner.id)??learner.photoUrl;return <article className="learner-card" key={learner.id}><div className="learner-head">{photoUrl?<img className="photo" src={photoUrl} alt={`${learner.name} identity`}/>:<span>{initials(learner.name)}</span>}<div><h3>{learner.name}</h3><p>{learner.matricule} · {learner.className}</p></div></div><div className="bars"><Bar label="Academic mastery" value={learner.mastery}/><Bar label="Attendance" value={learner.attendance}/><Bar label="Engagement" value={learner.engagement}/><Bar label="Wellbeing" value={learner.wellbeing}/></div><div className="next"><span>Next follow-up</span><strong>{learner.nextAction}</strong></div><button className="primary" disabled={busyId===learner.id} onClick={()=>open(learner.id)}><FolderHeart/>{busyId===learner.id?"Opening learner record…":"Open learner record"}</button></article>})}</div>}{selected&&<OneFile key={selected.id} data={selected.data} learnerId={selected.id} brand={brand} role={role} authorityScopes={authorityScopes} onClose={()=>{request.current++;setSelected(null);setBusyId("");}}/>}</div>}
 function Bar({label,value}:{label:string;value:number}){return <div className="bar"><span>{label}<b>{value}%</b></span><i><em style={{width:`${Math.max(0,Math.min(value,100))}%`}}/></i></div>}
 function OneFile({data,learnerId,brand,role,authorityScopes,onClose}:{data:LearnerOneFileData;learnerId:string;brand:SchoolBrand;role:Role;authorityScopes?:AuthorityScope[];onClose:()=>void}){
   const family=role==="parent"||role==="student";

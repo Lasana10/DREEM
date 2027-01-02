@@ -8,11 +8,22 @@ p[lang]{border-left:2px solid #ada47b;padding-left:1em}footer{border-top:1px sol
 button,select{padding:.7em;font:inherit;max-width:100%;border:1px solid #17605a;background:white;color:#174b46}
 button{background:#174b46;color:white;cursor:pointer}nav{display:flex;flex-wrap:wrap;gap:.5em}
 @media print{body{padding:0;background:white;color:black}header{display:none}section{break-after:page;padding:0}section:last-child{break-after:auto}}
+#edit{padding:1rem 0}textarea{width:100%;resize:vertical;font:inherit;padding:.8em;border:1px solid #668580;color:#162f33}#edit label{display:block;margin:.6rem 0;font-weight:600}#edit input{max-width:100%}#edit button{margin:.3rem .2rem 0 0}#edit summary{cursor:pointer;padding:.75em 0;color:#174b46;font-weight:700}.adapted{white-space:pre-wrap}button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #bd7312;outline-offset:3px}
 </style>
 <header><small>DREEM / GRACELAND · 01</small><h1>Field sheets · Fiches pratiques</h1>
 <p>Supplementary pilot materials for local review. Use approved school procedures. Keep completed records private.</p>
 <p lang="fr">Supports complémentaires à valider sur place. Appliquer les procédures approuvées. Protéger les fiches remplies.</p>
-<nav><select aria-label="Sheet / Fiche"><option value="">All sheets · Toutes les fiches</option></select><button onclick="print()">Print · Imprimer</button></nav></header>
+<nav><select aria-label="Sheet / Fiche"><option value="">All sheets · Toutes les fiches</option></select><button onclick="print()">Print · Imprimer</button></nav>
+<details id="edit" hidden>
+<summary>Adapt this sheet · Adapter cette fiche</summary>
+<p>Use blank templates only. Export before leaving. No automatic upload or save.<br>Fiches vierges uniquement. Exporter avant de quitter. Aucun envoi ni enregistrement automatique.</p>
+<label>Working text · Texte de travail<textarea rows="10" maxlength="16000" spellcheck="true"></textarea></label>
+<button id="copy">Copy · Copier</button>
+<button id="save">Save draft · Exporter le brouillon</button>
+<button id="restore">Restore original · Rétablir l’original</button>
+<label>Reopen draft · Rouvrir le brouillon <input type="file" accept=".json"></label>
+<div role="status"></div>
+</details></header>
 <section><small>01 / NURSERY · MATERNELLE</small><h2>The missing shape · La forme cachée</h2>
 <p>Draw a circle, a square and a triangle on the board. Name and trace each in the air. Cover one. Invite a child to name it or draw it with a finger. Swap roles. Let a partner describe where it was. Start with two shapes if needed.</p>
 <p lang="fr">Dessiner un cercle, un carré et un triangle au tableau. Nommer chaque forme et la tracer en l’air. En cacher une. L’enfant la nomme ou la trace avec le doigt. Inverser les rôles. Un camarade décrit sa position. Commencer avec deux formes si nécessaire.</p>
@@ -70,5 +81,60 @@ button{background:#174b46;color:white;cursor:pointer}nav{display:flex;flex-wrap:
 <script>
 const sheets=document.querySelectorAll('section'), menu=document.querySelector('select');
 sheets.forEach((sheet,i)=>menu.add(new Option(sheet.querySelector('h2').textContent,String(i))));
-menu.onchange=()=>sheets.forEach((sheet,i)=>sheet.hidden=menu.value!==''&&Number(menu.value)!==i);
+const editor=document.querySelector('#edit'),area=editor.querySelector('textarea'),statusBox=editor.querySelector('[role=status]');
+const originals=Array.from(sheets,s=>s.cloneNode(true));
+const drafts=new Map();
+function originalText(i){
+ return Array.from(originals[i].children).slice(1).map(n=>Array.from(n.childNodes,x=>x.nodeName==='BR'?'\n':x.textContent).join('')).join('\n\n');
+}
+function update(){
+ const i=Number(menu.value),sheet=sheets[i],original=originals[i];
+ statusBox.textContent='';
+ if(area.value===originalText(i)){
+  drafts.delete(i);
+  sheet.replaceChildren(...original.cloneNode(true).childNodes);
+  return;
+ }
+ drafts.set(i,area.value);
+ const content=document.createElement('div');
+ content.className='adapted';
+ content.textContent=area.value;
+ sheet.replaceChildren(original.firstElementChild.cloneNode(true),content);
+}
+menu.onchange=()=>{
+ sheets.forEach((sheet,i)=>sheet.hidden=menu.value!==''&&Number(menu.value)!==i);
+ editor.hidden=menu.value==='';
+ statusBox.textContent='';
+ const i=Number(menu.value);
+ area.value=drafts.get(i)??originalText(i);
+};
+area.oninput=update;
+document.querySelector('#restore').onclick=()=>{
+ if(confirm('Discard edits to this sheet? · Annuler les modifications de cette fiche ?')){
+  area.value=originalText(Number(menu.value));update();
+ }
+};
+document.querySelector('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(area.value);statusBox.textContent='Copied · Copié'}
+ catch{area.focus();area.select();statusBox.textContent='Copy manually · Copier manuellement'}
+};
+document.querySelector('#save').onclick=()=>{
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({format:'dreem-field-1',sheet:menu.value,text:area.value})],{type:'application/json'}));
+ link.download='DREEM-'+(Number(menu.value)+1)+'.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+editor.querySelector('input').onchange=async e=>{
+ const file=e.target.files[0],sheet=menu.value;e.target.value='';
+ if(!file)return;
+ try{
+  if(file.size>100000)throw Error();
+  const data=JSON.parse(await file.text());
+  if(data.format!=='dreem-field-1'||data.sheet!==sheet||sheet!==menu.value||typeof data.text!=='string'||data.text.length>16000)throw Error();
+  if(!drafts.has(Number(sheet))||confirm('Replace this draft? · Remplacer ce brouillon ?')){
+   area.value=data.text;update();
+  }
+ }catch{statusBox.textContent='Invalid file or different sheet. · Fichier invalide ou autre fiche.'}
+};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{statusBox.textContent='Offline setup failed · Installation hors ligne impossible'});
 </script></html>

@@ -14,7 +14,9 @@ export default defineConfig({
         version.update(readFileSync(dir+"/"+file));
       }
       const worker = dir+"/sw.js";
-      writeFileSync(worker,readFileSync(worker,"utf8").replace("dreem-shell-v5","dreem-shell-"+version.digest("hex").slice(0,16)));
+      const source = readFileSync(worker,"utf8");
+      if (!source.includes('"dreem-shell-v5"')) throw new Error("Offline cache version marker missing");
+      writeFileSync(worker,source.replace('"dreem-shell-v5"','"dreem-shell-'+version.digest("hex").slice(0,16)+'"'));
     }
   }],
   build: {

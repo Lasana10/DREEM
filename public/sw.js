@@ -27,7 +27,9 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode === "navigate") {
     event.respondWith((async () => {
       try {
-        return await fetch(event.request);
+        const response = await fetch(event.request);
+        if (response.status < 500) return response;
+        throw Error("Server unavailable");
       } catch {
         const cache = await caches.open(CACHE);
         if (["/field.html", "/field", "/field/"].includes(url.pathname)) {
@@ -51,10 +53,14 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(event.request, { cache: "no-cache" });
-        if (response.ok) (await caches.open(CACHE)).put(event.request, response.clone());
+        if (response.status >= 500) throw Error("Server unavailable");
+        if (response.ok) {
+          try { await (await caches.open(CACHE)).put(event.request, response.clone()); }
+          catch { /* A full disk must not block an online response. */ }
+        }
         return response;
       } catch {
-        const cached = await caches.match(event.request);
+        const cached = await (await caches.open(CACHE)).match(event.request);
         if (cached) return cached;
         return Response.error();
       }

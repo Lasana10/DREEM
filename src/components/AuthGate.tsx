@@ -1,8 +1,10 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { useLanguage } from "../lib/useLanguage";
 import { isDemoMode, isSupabaseConfigured, supabase } from "../lib/supabase";
 
 export default function AuthGate({ children }: { children: ReactNode }) {
+  const {text:t,language,toggle}=useLanguage();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!isSupabaseConfigured);
   const [message, setMessage] = useState("");
@@ -46,6 +48,24 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (!ready) return <div className="auth-screen"><div className="auth-card"><strong>DREEM</strong><p>Securing your school workspace…</p></div></div>;
   if (!isSupabaseConfigured && isDemoMode) return <>{children}<div className="demo-banner">Demo workspace · no real school records are being used</div></>;
   if (!isSupabaseConfigured) return <div className="auth-screen"><div className="auth-card"><strong>DREEM</strong><h1>Configuration required</h1><p>This deployment is not connected to the authorised DREEM Supabase project.</p></div></div>;
-  if (!session) return <div className="auth-screen"><form className="auth-card" onSubmit={mode === "activate" ? activateFounder : signIn}><span>D</span><strong>DREEM</strong><h1>{mode === "activate" ? "Activate the founder account" : "Enter your school workspace"}</h1><p>{mode === "activate" ? "Only the protected founder email authorised in DREEM can create the first school." : "Use the staff, parent or learner account issued by your school."}</p><label>Email<input type="email" name="email" required autoComplete="email" /></label><label>Password<input type="password" name="password" required minLength={8} autoComplete={mode === "activate" ? "new-password" : "current-password"} /></label>{message && <small>{message}</small>}<button type="submit">{mode === "activate" ? "Activate founder securely" : "Sign in securely"}</button><button type="button" onClick={() => { setMessage(""); setMode(current => current === "sign-in" ? "activate" : "sign-in"); }}>{mode === "activate" ? "Return to sign in" : "First founder? Activate account"}</button></form></div>;
+  if (!session) return <main className="auth-screen institution-auth">
+    <section className="auth-identity">
+      <div className="auth-wordmark"><span>D</span><strong>DREEM</strong></div>
+      <div className="auth-editorial"><span>{t("INSTITUTIONAL OPERATING SYSTEM","SYSTÈME D’EXPLOITATION INSTITUTIONNEL")}</span><h1>{t("The school. In one working environment.","L’école, dans un espace de travail commun.")}</h1><p>{t("Teaching, records, resources and school operations, connected through individual responsibilities.","Enseignement, dossiers, ressources et opérations, reliés par les responsabilités de chacun.")}</p></div>
+      <div className="auth-footer">{t("Resolve · Prevent · Empower · Innovate · Compound","Résoudre · Prévenir · Autonomiser · Innover · Capitaliser")}</div>
+    </section>
+    <section className="auth-entry">
+      <div className="auth-entry-top"><span>{t("Protected institutional access","Accès institutionnel protégé")}</span><button type="button" onClick={toggle} aria-label={t("Switch to French","Passer en anglais")}>{language==="en"?"FR":"EN"}</button></div>
+      <form className="auth-card" onSubmit={mode === "activate" ? activateFounder : signIn}>
+        <h1>{mode==="activate"?t("Activate the founder account","Activer le compte fondateur"):t("Enter your school workspace","Accéder à votre espace scolaire")}</h1>
+        <p>{mode==="activate"?t("Only the protected founder email authorised in DREEM can create the first school.","Seule l’adresse du fondateur autorisée dans DREEM peut créer le premier établissement."):t("Use the staff, parent or learner account issued by your school.","Utilisez le compte personnel, parent ou élève fourni par votre établissement.")}</p>
+        <label>{t("Email","Adresse e-mail")}<input type="email" name="email" required autoComplete="email"/></label>
+        <label>{t("Password","Mot de passe")}<input type="password" name="password" required minLength={8} autoComplete={mode==="activate"?"new-password":"current-password"}/></label>
+        {message&&<small role="status">{message}</small>}
+        <button type="submit">{mode==="activate"?t("Activate founder securely","Activer le compte fondateur"):t("Sign in securely","Se connecter")}</button>
+        <button type="button" onClick={()=>{setMessage("");setMode(current=>current==="sign-in"?"activate":"sign-in");}}>{mode==="activate"?t("Return to sign in","Retour à la connexion"):t("First founder? Activate account","Fondateur ? Activer le compte")}</button>
+      </form>
+    </section>
+  </main>;
   return <>{children}</>;
 }

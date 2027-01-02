@@ -33,9 +33,9 @@ export function canOpenView(viewer:AccessViewer,view:WorkspaceView):boolean{
   switch(view){
     case "command":
       return has("institutional_leadership","audit","academics_approval","admissions_decision","transport_management","finance_approval","technical_operations")
-        || (role==="teacher" && viewer.authorityScopes===undefined);
+        || (role==="teacher" && (has("academics_delivery")||viewer.authorityScopes===undefined));
     case "admissions": return has("admissions_intake","admissions_decision");
-    case "operations": return has("staff_management","admissions_intake","academics_delivery") || (role==="teacher" && viewer.authorityScopes===undefined);
+    case "operations": return has("staff_management","admissions_intake","academics_delivery") || (role==="teacher" && (has("academics_delivery")||viewer.authorityScopes===undefined));
     case "academics": return has("academics_delivery","academics_approval");
     case "learning": return has("academics_delivery","academics_approval") || ["parent","student"].includes(role);
     case "learners":

@@ -1,5 +1,5 @@
 import { describe,expect,it } from "vitest";
-import { approvedQuestionsForClass, orderedApprovedQuestions, paperHasMixedLanguages, paperMatchesOneClassAndYear, paperTotalMarks } from "./paperComposer";
+import { approvedQuestionsForClass, orderedApprovedQuestions, paperHasMixedLanguages, paperMatchesOneClassAndYear, paperTotalMarks, paperDocumentText } from "./paperComposer";
 import type { QuestionItem } from "./questionBank";
 const item=(id:string,status:QuestionItem["status"],points:number,language:QuestionItem["language"]="en"):QuestionItem=>({
  id,school_id:"s",outcome_id:"o",language,question_type:"short_answer",difficulty:"foundation",
@@ -47,4 +47,19 @@ describe("school-aligned examination composition",()=>{
   expect(paperMatchesOneClassAndYear([question("x","retired")],outcomes,"class-a")).toBe(false);
   expect(paperMatchesOneClassAndYear([],outcomes,"class-a")).toBe(false);
  });
+});
+
+
+it("exports the same ordered question and point snapshot without exposing marking answers to pupils",()=>{
+ const items=[{...item("a","approved",3),question_text:"First",answer_key:"SECRET-answer",marking_guide:"SECRET-criteria"},{...item("b","approved",2),question_text:"Second",choices:["One","Two"]}];
+ const meta={schoolName:"Graceland",className:"Class 4",term:"Term 1",duration:45,language:"en" as const};
+ const pupil=paperDocumentText(items,meta,"questions"),guide=paperDocumentText(items,meta,"marking");
+ expect(pupil).toContain("1. First (3 marks)");
+ expect(pupil).toContain("2. Second (2 marks)");
+ expect(pupil).toContain("5 marks");
+ expect(pupil).not.toContain("SECRET");
+ expect(guide).toContain("STAFF ONLY");
+ expect(guide).toContain("SECRET-answer");
+ expect(guide).toContain("SECRET-criteria");
+ expect(()=>paperDocumentText([{...items[0],status:"draft"}],meta,"questions")).toThrow();
 });

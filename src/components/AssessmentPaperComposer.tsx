@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileDown, FileText, GraduationCap, ListChecks, ShieldCheck } from "lucide-react";
 import type { QuestionItem } from "../lib/questionBank";
 import type { CurriculumOutcomeSummary } from "../domain/types";
-import { approvedQuestionsForClass, orderedApprovedQuestions, paperHasMixedLanguages, paperMatchesOneClassAndYear, paperTotalMarks } from "../lib/paperComposer";
+import { approvedQuestionsForClass, orderedApprovedQuestions, paperHasMixedLanguages, paperMatchesOneClassAndYear, paperTotalMarks, paperDocumentText } from "../lib/paperComposer";
 import { listExamPapers, saveExamPaper, submitExamPaper, reviewExamPaper, type SavedExamPaper } from "../lib/examPapers";
+import { downloadDraftDocx } from "../lib/draftDocx";
 import { userFacingError } from "../lib/userFacingError";
 
 type PaperKind="questions"|"marking";
@@ -48,6 +49,12 @@ export default function AssessmentPaperComposer({items,schoolName,classes,outcom
   finally{setWorking(false);}
  }
  const print=(kind:PaperKind)=>{setMode(kind);window.setTimeout(()=>window.print(),50);};
+ const exportWord=(kind:PaperKind)=>{
+  if(!canPrint)return;
+  try{
+   downloadDraftDocx(title,paperDocumentText(selected,{schoolName,className,term,duration,language},kind),kind==="marking"?"DREEM-confidential-marking-guide.docx":"DREEM-pupil-paper.docx");
+  }catch(reason){setSaveError(userFacingError(reason,"Word export unavailable. The paper remains unchanged."));}
+ };
  return <section className="excellence-paper">
   <div className="excellence-paper-head"><div><span className="excellence-kicker-dark"><FileText size={15}/> PRINTABLE ASSESSMENTS</span><h2>Examination paper composer</h2><p>Choose independently approved questions, arrange them and produce a pupil paper or staff-only marking guide. Paper composition is local until printed or saved by your browser.</p></div><span className="excellence-paper-total"><GraduationCap size={18}/>{sum} marks</span></div>
   <div className="excellence-paper-form">
@@ -67,7 +74,7 @@ export default function AssessmentPaperComposer({items,schoolName,classes,outcom
   {selected.length>0&&<div className="excellence-paper-order"><strong>Question order</strong><p>Selected questions print in the order shown below. Reorder them before printing.</p>{selected.map((item,i)=><div key={item.id}><span><b>{i+1}.</b> {item.question_text.slice(0,115)}{item.question_text.length>115?"…":""}</span><span><button type="button" aria-label={`Move question ${i+1} up`} disabled={i===0} onClick={()=>setChosen(prev=>{const next=[...prev];[next[i-1],next[i]]=[next[i],next[i-1]];return next;})}>↑</button><button type="button" aria-label={`Move question ${i+1} down`} disabled={i===selected.length-1} onClick={()=>setChosen(prev=>{const next=[...prev];[next[i],next[i+1]]=[next[i+1],next[i]];return next;})}>↓</button></span></div>)}</div>}
   {!activePaper&&selected.length>0&&!validNewPaper&&<p className="form-status error" role="alert">Questions must belong to one class and academic year. Remove conflicting questions before printing or saving.</p>}
   {mixed&&<p className="excellence-register-status">This paper contains questions in both English and French. Confirm that this matches your school's approved assessment plan.</p>}
-  <div className="excellence-question-actions"><button type="button" className="excellence-register-action" disabled={working||!validNewPaper||!title.trim()||!className||(!!activePaper&&activePaper.status!=="draft"&&activePaper.status!=="returned")} onClick={()=>void persist()}>Save exam draft</button><button type="button" className="excellence-register-action" disabled={!canPrint} onClick={()=>print("questions")}><FileDown size={17}/> Print / save pupil paper</button><button type="button" className="excellence-cancel" disabled={!canPrint} onClick={()=>print("marking")}><ListChecks size={17}/> Print staff marking guide</button></div>
+  <div className="excellence-question-actions"><button type="button" className="excellence-register-action" disabled={working||!validNewPaper||!title.trim()||!className||(!!activePaper&&activePaper.status!=="draft"&&activePaper.status!=="returned")} onClick={()=>void persist()}>Save exam draft</button><button type="button" className="excellence-register-action" disabled={!canPrint} onClick={()=>print("questions")}><FileDown size={17}/> Print / save pupil paper</button><button type="button" className="excellence-cancel" disabled={!canPrint} onClick={()=>print("marking")}><ListChecks size={17}/> Print staff marking guide</button><button type="button" className="excellence-cancel" disabled={!canPrint} onClick={()=>exportWord("questions")}><FileDown size={17}/> {language==="fr"?"Épreuve Word":"Pupil paper Word"}</button><button type="button" className="excellence-cancel" disabled={!canPrint} onClick={()=>exportWord("marking")}><FileDown size={17}/> {language==="fr"?"Corrigé Word (confidentiel)":"Marking guide Word (confidential)"}</button></div>
   <p className="excellence-weekly-disclaimer"><ShieldCheck size={15}/> Only approved questions may be assembled. Printing a paper does not publish learner results or expose answer keys on the pupil version. Save using your browser's print-to-PDF option if needed.</p>
   <div className="excellence-print-sheet" aria-label={mode==="questions"?"Pupil examination paper":"Confidential marking guide"}>
    <header><p className="excellence-print-brand">{schoolName||"SCHOOL"}</p><h1>{title}</h1><p>{className} · {term} · {duration} minutes · {sum} marks</p>{mode==="marking"&&<strong>STAFF ONLY — CONFIDENTIAL MARKING GUIDE</strong>}</header>

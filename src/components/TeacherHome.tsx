@@ -3,6 +3,7 @@ import type { WorkspaceData } from "../lib/repository";
 import type { ViewKey } from "./Shell";
 import { evaluateRecommendedPolicies } from "../domain/operationalExcellence";
 import { useLanguage } from "../lib/useLanguage";
+import {termContinuity} from "../lib/termContinuity";
 import { schoolClock } from "../lib/academicWeek";
 import RoleWorkBoard from "./RoleWorkBoard";
 
@@ -13,7 +14,10 @@ export default function TeacherHome({workspace,onNavigate}:{workspace:WorkspaceD
  const teacherId=workspace.viewer.id;
  const mine=workspace.academics.assignments.filter(item=>item.status==="active"&&!!teacherId&&item.teacherUserId===teacherId);
  const mineIds=new Set(mine.map(item=>item.id));
- const periods=workspace.academics.timetable.filter(item=>item.status==="active"&&mineIds.has(item.assignmentId));
+ const calendar=termContinuity(workspace.setup,workspace.brand.timezone);
+ const workingAssignments=mine.filter(a=>a.termId===calendar.target?.id);
+ const workingAssignmentIds=new Set(workingAssignments.map(a=>a.id));
+ const periods=workspace.academics.timetable.filter(item=>item.status==="active"&&workingAssignmentIds.has(item.assignmentId));
  const classes=Array.from(new Set(mine.map(item=>item.className)));
  const learnerIds=new Set(workspace.learners.filter(l=>classes.includes(l.className)).map(l=>l.id));
  const learnerAssignments=workspace.academics.assignmentsForLearners.filter(item=>mineIds.has(item.teachingAssignmentId));
@@ -38,6 +42,8 @@ export default function TeacherHome({workspace,onNavigate}:{workspace:WorkspaceD
    ? {eyebrow:text("UP NEXT","À SUIVRE"),title:next.className+" · "+next.subjectName,detail:next.startsAt+"–"+next.endsAt+(next.room?" · "+next.room:""),action:text("Open class","Ouvrir la classe"),view:"operations" as ViewKey}
    : pending.length
      ? {eyebrow:text("READY FOR YOU","À CORRIGER"),title:pending.length+" "+text(pending.length===1?"submission waiting":"submissions waiting",pending.length===1?"travail à corriger":"travaux à corriger"),detail:text("Student work is ready for review.","Des travaux d’élèves sont prêts à être corrigés."),action:text("Review work","Corriger"),view:"learning" as ViewKey}
+     : calendar.target&&!workingAssignments.length
+       ? {eyebrow:text("TERM PREPARATION","PRÉPARATION DU TRIMESTRE"),title:text("No teaching assignment for ","Aucune attribution pour ")+calendar.target.name,detail:text("Ask academic leadership to confirm your class and subject for the working term. Previous submissions remain available.","Demandez à la direction pédagogique de confirmer votre classe et votre matière pour ce trimestre. Les travaux précédents restent disponibles."),action:text("View my classes","Voir mes classes"),view:"operations" as ViewKey}
      : policyActions.length
        ? {eyebrow:text("CHECK IN","À SUIVRE"),title:policyActions[0].title,detail:policyActions[0].reason,action:text("Open learner","Ouvrir l’élève"),view:(policyActions[0].area==="learning"?"learning":"learners") as ViewKey}
        : {eyebrow:text("YOU'RE CLEAR","TOUT EST À JOUR"),title:text("Nothing urgent is waiting","Aucune urgence en attente"),detail:text("Your classes, submitted work and learner follow-up are clear for now.","Vos classes, corrections et suivis d’élèves sont à jour pour le moment."),action:text("Open my classes","Ouvrir mes classes"),view:"operations" as ViewKey};

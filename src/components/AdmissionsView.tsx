@@ -74,12 +74,14 @@ export default function AdmissionsView({
   workspace,
   onRefresh,
   onOpenLearners,
+  initialApplicationId,
 }: {
   workspace: WorkspaceData;
   onRefresh: () => Promise<void>;
   onOpenLearners?: () => void;
+  initialApplicationId?: string;
 }) {
-  const initialApplication = workspace.admissions[0];
+  const initialApplication = initialApplicationId ? workspace.admissions.find(item => item.id === initialApplicationId) : workspace.admissions[0];
   const canIntake=canAuthority(workspace.viewer,"admissions_intake");
   const canDecide=canAuthority(workspace.viewer,"admissions_decision");
   const [state, setState] = useState<State>({ error: false, message: "" });
@@ -93,7 +95,7 @@ export default function AdmissionsView({
     item => item.status === "approved" && !["parent", "student"].includes(item.role),
   );
   const active = workspace.admissions.filter(item => !terminalAdmissionStatuses.includes(item.status));
-  const selectedApplication = workspace.admissions.find(item => item.id === selected) ?? initialApplication;
+  const selectedApplication = workspace.admissions.find(item => item.id === selected);
   const selectedApplicationId = selectedApplication?.id ?? "";
   const decisionApplications = [...workspace.admissions].sort((a, b) => {
     const aTerminal = terminalAdmissionStatuses.includes(a.status);
