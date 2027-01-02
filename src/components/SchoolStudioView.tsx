@@ -32,7 +32,7 @@ export function SchoolStudioView({brand,setup,memberships,onSave,onSaveSetup,onU
  useEffect(()=>setDraft(brand),[brand]);useEffect(()=>setSetupDraft(setup),[setup]);
  const readable=useMemo(()=>Math.abs(contrast(draft.primaryColor)-contrast(draft.accentColor))>=.35,[draft.primaryColor,draft.accentColor]);
  function field<K extends keyof SchoolBrand>(key:K,value:SchoolBrand[K]){setDraft(current=>({...current,[key]:value}))}
- async function saveIdentity(event:FormEvent){event.preventDefault();setFailed(false);setStatus("Saving school identity…");try{if(!readable)throw new Error("Choose colours with stronger contrast so text, buttons and printed IDs remain readable.");await onSave(draft);setStatus("School identity saved.");}catch(reason){setFailed(true);setStatus(studioError(reason,"School identity could not be saved."))}}
+ async function saveIdentity(event:FormEvent){event.preventDefault();setFailed(false);setStatus("Saving school identity…");try{try{new Intl.DateTimeFormat("en-GB",{timeZone:draft.timezone}).format(new Date());}catch{throw new Error("Choose a valid school timezone, for example Africa/Douala.");}if(!readable)throw new Error("Choose colours with stronger contrast so text, buttons and printed IDs remain readable.");await onSave(draft);setStatus("School identity saved.");}catch(reason){setFailed(true);setStatus(studioError(reason,"School identity could not be saved."))}}
  async function logo(event:ChangeEvent<HTMLInputElement>){const file=event.target.files?.[0];if(!file)return;setUploading(true);setFailed(false);setStatus("Uploading logo…");try{const logoUrl=await onUploadLogo(file);field("logoUrl",logoUrl);setStatus("Logo uploaded. Save identity when you are ready to publish it.");}catch(reason){setFailed(true);setStatus(studioError(reason,"Logo could not be uploaded."));}finally{setUploading(false);event.target.value=""}}
  async function saveStructure(event:FormEvent){event.preventDefault();setFailed(false);setStatus("");
   const issues=validateSchoolSetup(setupDraft);
@@ -46,7 +46,7 @@ export function SchoolStudioView({brand,setup,memberships,onSave,onSaveSetup,onU
   try{await onSaveSetup(setupDraft);setStatus("School structure saved. Existing school records were preserved.");}catch(reason){setFailed(true);setStatus(studioError(reason,"School structure could not be saved."));}
  }
  function applyPack(){const starter=buildClassPack(selectedPack),result=mergeStarter(setupDraft,starter);setSetupDraft(result.setup);setFailed(false);setStatus(setupDraft.academicYears.length||setupDraft.classes.length?`Starting point merged safely: ${result.classesAdded} missing class${result.classesAdded===1?"":"es"} and ${result.subjectsAdded} subject${result.subjectsAdded===1?"":"s"} added. Existing years, terms and records were kept.`:"Starting point loaded. Review dates and classes before saving.");}
- const calendar=termContinuity(setupDraft,draft.timezone);
+ const calendar=termContinuity(setupDraft,brand.timezone);
  const missingSetup=academicReadiness(setupDraft).missing;
  const structureReady=missingSetup.length===0&&!calendar.overlap;
  return <div className="content studio-workspace role-workspace">

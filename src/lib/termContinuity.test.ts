@@ -26,6 +26,7 @@ describe("semester continuity",()=>{
   expect(termContinuity(setup,"Africa/Douala",new Date("2027-01-02T12:00:00Z")).target).toBeUndefined();
   expect(validateSchoolSetup(setup).some(e=>e.includes("overlaps"))).toBe(true);
   expect(validateSchoolSetup(setup).some(e=>e.includes("unique positive order"))).toBe(true);
+  expect(validateSchoolSetup({...demoSetup,terms:demoSetup.terms.map((t,i)=>i===1?{...t,orderIndex:7}:t)}).some(e=>e.includes("1–6"))).toBe(true);
  });
  it("rejects blank or out-of-term dates while retaining curriculum without a term",()=>{
   expect(academicActionMatchesYear("ay-1","class-1","",demoSetup)).toBe(false);

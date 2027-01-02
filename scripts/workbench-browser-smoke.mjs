@@ -50,6 +50,9 @@ try{
   assert.equal(await ownership.getByLabel("Term",{exact:true}).inputValue(),"term-2");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"academic mobile overflow");
   await page.screenshot({path:out+"/semester-preparation-"+width+".png",fullPage:true});
+  await ownership.screenshot({path:out+"/semester-assignment-"+width+".png"});
+  await page.goto(root+"?role=teacher");
+  await page.getByText("No teaching assignment for Term 2.",{exact:false}).waitFor();
   await page.goto(root+"?role=teacher&view=operations");
   await page.getByLabel("Working term").waitFor();
   assert.equal(await page.getByLabel("Working term").inputValue(),"term-2");

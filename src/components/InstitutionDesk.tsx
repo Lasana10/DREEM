@@ -7,6 +7,7 @@ import { useLanguage } from "../lib/useLanguage";
 import type { ViewKey } from "./Shell";
 import { translatedWorkTask } from "../lib/workTaskLabels";
 import { buildWorkspaceSearchIndex, type WorkspaceSearchItem } from "../lib/workspaceSearch";
+import {termContinuity} from "../lib/termContinuity";
 import { schoolClock } from "../lib/academicWeek";
 
 const paths=[
@@ -46,7 +47,8 @@ export default function InstitutionDesk({workspace,onNavigate,onRecord,children}
  const leadership=canAuthority(workspace.viewer,"institutional_leadership");
  const teacher=workspace.viewer.role==="teacher"||workspace.viewer.role==="tutor";
  const clock=schoolClock(new Date(),workspace.brand.timezone||"Africa/Douala");
- const assignments=teacher?workspace.academics.assignments.filter(a=>a.status==="active"&&a.teacherUserId===workspace.viewer.id):[];
+ const calendar=termContinuity(workspace.setup,workspace.brand.timezone);
+ const assignments=teacher&&calendar.target?workspace.academics.assignments.filter(a=>a.status==="active"&&a.termId===calendar.target?.id&&a.teacherUserId===workspace.viewer.id):[];
  const ownAssignmentIds=new Set(assignments.map(a=>a.id));
  const periods=teacher?workspace.academics.timetable.filter(p=>p.status==="active"&&ownAssignmentIds.has(p.assignmentId)&&p.weekday===clock.weekday&&p.effectiveFrom<=clock.date&&p.effectiveTo>=clock.date).sort((a,b)=>a.startsAt.localeCompare(b.startsAt)):[];
  const navigate=(v:ViewKey)=>{if(canOpenView(workspace.viewer,v))onNavigate(v);};
@@ -58,7 +60,7 @@ export default function InstitutionDesk({workspace,onNavigate,onRecord,children}
   </section>
   {teacher&&<section className="desk-teaching" aria-label={t("Teaching timetable","Emploi du temps pédagogique")}>
    <div className="desk-teaching-schedule"><h3>{t("Today’s timetable","Emploi du temps du jour")} <span>{periods.length}</span></h3>
-    {periods.length?periods.map(p=><div className="desk-period" key={p.id}><time>{p.startsAt.slice(0,5)}–{p.endsAt.slice(0,5)}</time><div><strong>{p.className} · {p.subjectName}</strong><small>{p.room||t("Room not assigned","Salle non attribuée")}</small></div></div>):<p>{assignments.length?t("No class scheduled today. Your teaching assignments remain available.","Aucun cours prévu aujourd’hui. Vos classes restent disponibles."):t("No teaching assignment is linked to this account. Contact school administration.","Aucune attribution pédagogique liée à ce compte. Contactez l’administration.")}</p>}
+    {periods.length?periods.map(p=><div className="desk-period" key={p.id}><time>{p.startsAt.slice(0,5)}–{p.endsAt.slice(0,5)}</time><div><strong>{p.className} · {p.subjectName}</strong><small>{p.room||t("Room not assigned","Salle non attribuée")}</small></div></div>):<p>{assignments.length?t("No class scheduled today. Your teaching assignments remain available.","Aucun cours prévu aujourd’hui. Vos classes restent disponibles."):calendar.target?t("No teaching assignment for ","Aucune attribution pédagogique pour ")+calendar.target.name+t(". Contact academic leadership.",". Contactez la direction pédagogique."):t("No working term is available. Contact academic leadership.","Aucun trimestre de travail disponible. Contactez la direction pédagogique.")}</p>}
     </div>
    <div className="desk-teaching-actions"><h3>{t("My teaching instruments","Mes outils pédagogiques")}</h3>
     {canOpenView(workspace.viewer,"operations")&&<button type="button" onClick={()=>navigate("operations")}>{t("Classes, attendance & timetable","Classes, présences et emploi du temps")}<ArrowUpRight size={16}/></button>}

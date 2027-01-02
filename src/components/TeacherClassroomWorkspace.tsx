@@ -24,7 +24,7 @@ export default function TeacherClassroomWorkspace({workspace,onRefresh,focusOutc
  const workingTerm=calendar.terms.find(term=>term.id===termId);
  const today=()=>schoolClock(new Date(),workspace.brand.timezone||"Africa/Douala").date;
  const validDate=(date:string)=>!calendar.overlap&&datesWithinTerm(workingTerm,date);
- const initialDate=workingTerm&&today()<workingTerm.startsOn?workingTerm.startsOn:today();
+ const initialDate=workingTerm?(today()<workingTerm.startsOn?workingTerm.startsOn:today()>workingTerm.endsOn?"":today()):"";
  const assigned=workspace.academics.assignments.filter(item=>!calendar.overlap&&workingTerm&&item.termId===workingTerm.id&&item.academicYearId===workingTerm.academicYearId&&item.status==="active"&&!!workspace.viewer.id&&item.teacherUserId===workspace.viewer.id);
  const classes=useMemo(()=>Array.from(new Set(assigned.map(item=>item.className))),[assigned]);
  const focusedAssignment=resolveAssignedCurriculumFocus(assigned,workspace.academics.curriculumOutcomes,workspace.viewer.id,focusOutcomeId);

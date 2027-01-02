@@ -16,6 +16,17 @@ describe("School Studio branding",()=>{
  it("applies a professional palette and normalizes document prefixes",async()=>{const onSave=vi.fn().mockResolvedValue(undefined);render(<SchoolStudioView brand={brand} setup={setup} onSave={onSave} onSaveSetup={vi.fn()} onUploadLogo={vi.fn()}/>);fireEvent.click(screen.getByRole("button",{name:"Royal"}));fireEvent.click(screen.getByRole("button",{name:/document details/i}));fireEvent.change(screen.getByLabelText("Learner ID prefix"),{target:{value:"gra school"}});fireEvent.click(screen.getByRole("button",{name:/save identity/i}));await waitFor(()=>expect(onSave).toHaveBeenCalledWith(expect.objectContaining({primaryColor:"#173f70",accentColor:"#f0c75e",studentIdPrefix:"GRASCHOO"})));});
  it("publishes custom school colours, not only preset palettes",async()=>{const onSave=vi.fn().mockResolvedValue(undefined);render(<SchoolStudioView brand={brand} setup={setup} onSave={onSave} onSaveSetup={vi.fn()} onUploadLogo={vi.fn()}/>);fireEvent.change(screen.getByLabelText("Primary colour value"),{target:{value:"#075d5b"}});fireEvent.change(screen.getByLabelText("Accent colour value"),{target:{value:"#a7e0d2"}});fireEvent.click(screen.getByRole("button",{name:/save identity/i}));await waitFor(()=>expect(onSave).toHaveBeenCalledWith(expect.objectContaining({primaryColor:"#075d5b",accentColor:"#a7e0d2"})));});
  it("uploads a logo version before publishing it",async()=>{const onUploadLogo=vi.fn().mockResolvedValue("https://assets.example/logo.png");render(<SchoolStudioView brand={brand} setup={setup} onSave={vi.fn()} onSaveSetup={vi.fn()} onUploadLogo={onUploadLogo}/>);const file=new File(["logo"],"logo.png",{type:"image/png"});fireEvent.change(screen.getByLabelText(/upload logo/i),{target:{files:[file]}});await waitFor(()=>expect(onUploadLogo).toHaveBeenCalledWith(file));expect(await screen.findByAltText("School logo preview")).toHaveAttribute("src","https://assets.example/logo.png");});
+ it("keeps the live school calendar usable while editing an invalid timezone",async()=>{
+  const onSave=vi.fn().mockResolvedValue(undefined);
+  render(<SchoolStudioView brand={brand} setup={demoSetup} onSave={onSave} onSaveSetup={vi.fn()} onUploadLogo={vi.fn()}/>);
+  fireEvent.click(screen.getByText("School identity and appearance"));
+  fireEvent.click(screen.getByRole("button",{name:"Document details"}));
+  fireEvent.change(screen.getByLabelText("Timezone"),{target:{value:"Not/AZone"}});
+  expect(screen.getByRole("region",{name:"Academic calendar / Calendrier scolaire"})).toBeInTheDocument();
+  fireEvent.submit(document.getElementById("brand-form")!);
+  await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent("valid school timezone"));
+  expect(onSave).not.toHaveBeenCalled();
+ });
  it("requires school leader confirmation before activating a planned academic year",async()=>{
   const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
   const onSaveSetup=vi.fn().mockResolvedValue(undefined);

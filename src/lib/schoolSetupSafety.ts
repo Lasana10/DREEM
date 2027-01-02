@@ -29,7 +29,7 @@ export function validateSchoolSetup(setup:SchoolSetup):string[]{
   if(names.has(key))errors.push(`Duplicate term name ${term.name} in an academic year.`);
   names.add(key);
   const orderKey=term.academicYearId+"|"+term.orderIndex;
-  if(!Number.isInteger(term.orderIndex)||term.orderIndex<1||orderKeys.has(orderKey))errors.push(`Term ${term.name} needs a unique positive order within its academic year.`);
+  if(!Number.isInteger(term.orderIndex)||term.orderIndex<1||term.orderIndex>6||orderKeys.has(orderKey))errors.push(`Term ${term.name} needs a unique positive order (1–6) within its academic year.`);
   orderKeys.add(orderKey);
   if(term.startsOn&&term.endsOn&&setup.terms.some(other=>other.id!==term.id&&other.academicYearId===term.academicYearId&&other.startsOn&&other.endsOn&&term.startsOn<=other.endsOn&&other.startsOn<=term.endsOn))errors.push(`Term ${term.name} overlaps another term in its academic year.`);
  }
