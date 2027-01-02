@@ -19,6 +19,7 @@ export function validateSchoolSetup(setup:SchoolSetup):string[]{
   }
  }
  const names=new Set<string>();
+ const orderKeys=new Set<string>();
  for(const term of setup.terms){
   const year=byYear.get(term.academicYearId);
   if(!year){errors.push(`Term ${term.name} references an unknown academic year.`);continue;}
@@ -27,6 +28,10 @@ export function validateSchoolSetup(setup:SchoolSetup):string[]{
   const key=`${term.academicYearId}|${term.name.trim().toLowerCase()}`;
   if(names.has(key))errors.push(`Duplicate term name ${term.name} in an academic year.`);
   names.add(key);
+  const orderKey=term.academicYearId+"|"+term.orderIndex;
+  if(!Number.isInteger(term.orderIndex)||term.orderIndex<1||orderKeys.has(orderKey))errors.push(`Term ${term.name} needs a unique positive order within its academic year.`);
+  orderKeys.add(orderKey);
+  if(term.startsOn&&term.endsOn&&setup.terms.some(other=>other.id!==term.id&&other.academicYearId===term.academicYearId&&other.startsOn&&other.endsOn&&term.startsOn<=other.endsOn&&other.startsOn<=term.endsOn))errors.push(`Term ${term.name} overlaps another term in its academic year.`);
  }
  for(const item of setup.classes){
   if(!item.name.trim())errors.push("Every class needs a name.");

@@ -32,7 +32,6 @@
 .dreem-institution .role-hero{background:#fffefa!important;color:var(--desk-ink)!important;border:1px solid var(--desk-line)!important;border-left:4px solid var(--desk-green)!important;border-radius:2px!important;box-shadow:none!important;padding:22px 25px!important}
 .dreem-institution .role-hero h2{font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:clamp(24px,3vw,34px);letter-spacing:-.025em;color:var(--desk-ink)!important}
 .dreem-institution .role-hero p,.dreem-institution .role-hero .eyebrow{color:var(--desk-muted)!important}
-.dreem-institution .panel,.dreem-institution .focus-card,.dreem-institution .visual-stat,.dreem-institution .quick-card,.dreem-institution .learner-card,.dreem-institution .intelligence-brief{border-radius:4px!important;box-shadow:none!important}
 .dreem-institution .panel-title h3,.dreem-institution .focus-card h3{letter-spacing:-.02em}
 .dreem-institution .primary,.dreem-institution button.primary{border-radius:4px!important;box-shadow:none!important}
 .institution-desk{padding:28px 28px 60px;max-width:1550px;margin:auto;color:var(--desk-ink)}

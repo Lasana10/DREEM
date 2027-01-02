@@ -16,5 +16,5 @@ export function academicReadiness(setup:SchoolSetup){
 }
 export function academicActionMatchesYear(yearId:string,classId:string,termId:string|undefined,setup:SchoolSetup){
  const state=academicReadiness(setup);
- return !!state.year&&state.year.id===yearId&&state.classes.some(c=>c.id===classId)&&(!termId||state.terms.some(t=>t.id===termId));
+ return !!state.year&&state.year.id===yearId&&state.classes.some(c=>c.id===classId)&&(termId===undefined||state.terms.some(t=>t.id===termId));
 }

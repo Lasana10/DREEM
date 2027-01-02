@@ -7,6 +7,8 @@ import SchoolCommandCentre from "../src/components/SchoolCommandCentre";
 import TeacherHome from "../src/components/TeacherHome";
 import AdmissionsView from "../src/components/AdmissionsView";
 import CareView from "../src/components/CareView";
+import AcademicJourneyWorkspace from "../src/components/AcademicJourneyWorkspace";
+import TeacherClassroomWorkspace from "../src/components/TeacherClassroomWorkspace";
 import FinanceWorkspace from "../src/components/FinanceWorkspace";
 import {LanguageProvider} from "../src/lib/LanguageProvider";
 import {legacyAuthorityScopes} from "../src/lib/authority";
@@ -35,10 +37,10 @@ const BeforeShell=before&&variants["../src/components/Shell.before.tsx"]?(await 
 if(!before)await import("../src/institution-convergence.css");
 const workspace:WorkspaceData={
  viewer:{id:role==="teacher"?"t1":"lead",name:role==="teacher"?"Demo Teacher A":"Demo Leader",email:"synthetic@example.test",role,authorityScopes:legacyAuthorityScopes(role)},
- brand:demoBrand,setup:demoSetup,operations:{invitations:[],memberships:[],recentAttendance:0,recentAssessments:0},learners:demoLearners,teachers:demoTeachers,signals:demoSignals,cases:demoStudentCases,admissions:[{...demoAdmissions[0],status:"under_review"}],academics:demoAcademics,transport:demoTransport,finance:demoFinance,
+ brand:demoBrand,setup:demoSetup,operations:{invitations:[],memberships:[{id:"synthetic-teacher",profileId:"t1",name:"Demo Teacher A",role:"teacher",status:"approved"}],recentAttendance:0,recentAssessments:0},learners:demoLearners,teachers:demoTeachers,signals:demoSignals,cases:demoStudentCases,admissions:[{...demoAdmissions[0],status:"under_review"}],academics:demoAcademics,transport:demoTransport,finance:demoFinance,
 };
 function Fixture(){
- const [view,setView]=useState<ViewKey>(before&&role==="teacher"?"command":defaultWorkspaceView(workspace.viewer));
+ const [view,setView]=useState<ViewKey>(params.get("view")==="academics"?"academics":params.get("view")==="operations"?"operations":before&&role==="teacher"?"command":defaultWorkspaceView(workspace.viewer));
  const [target,setTarget]=useState<WorkspaceSearchItem|null>(null);
  const open=(item:WorkspaceSearchItem)=>{setTarget(item);setView(item.view);};
  const MainShell=before?BeforeShell:Shell;
@@ -48,6 +50,8 @@ function Fixture(){
  {view==="command"&&(before?details:<InstitutionDesk workspace={workspace} onNavigate={setView} onRecord={open}>{details}</InstitutionDesk>)}
  {view==="admissions"&&<AdmissionsView workspace={workspace} initialApplicationId={id} onRefresh={async()=>{}} onOpenLearners={()=>setView("learners")}/>}
  {view==="care"&&<CareView workspace={workspace} initialCaseId={id} onRefresh={async()=>{}}/>}
+ {view==="academics"&&<AcademicJourneyWorkspace workspace={workspace} onRefresh={async()=>{}} onOpenStudio={()=>setView("studio")}/>}
+ {view==="operations"&&role==="teacher"&&<TeacherClassroomWorkspace workspace={workspace} onRefresh={async()=>{}}/>}
  {view==="finance"&&<FinanceWorkspace finance={workspace.finance} learners={workspace.learners} operations={workspace.operations} setup={workspace.setup} role={workspace.viewer.role} authorityScopes={workspace.viewer.authorityScopes} onRecorded={async()=>{}}/>}
  </MainShell>;
 }

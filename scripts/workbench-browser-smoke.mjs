@@ -36,5 +36,28 @@ try{
   }
   await page.close();
  }
+ for(const width of [1440,390]){
+  const page=await browser.newPage({viewport:{width,height:900}});
+  await page.clock.setFixedTime(new Date("2027-01-02T12:00:00Z"));
+  await page.goto(root+"?role=principal&view=academics");
+  const planning=page.getByRole("region",{name:"Term preparation"});
+  await planning.waitFor();
+  assert.equal(await planning.getByLabel("Working term").inputValue(),"term-2");
+  await planning.getByText("Review teaching continuity from Term 1").click();
+  await planning.getByRole("button",{name:"Prepare assignment"}).click();
+  assert.equal(await page.getByLabel("Term",{exact:true}).first().inputValue(),"term-2");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"academic mobile overflow");
+  await page.screenshot({path:out+"/semester-preparation-"+width+".png",fullPage:true});
+  await page.goto(root+"?role=teacher&view=operations");
+  await page.getByLabel("Working term").waitFor();
+  assert.equal(await page.getByLabel("Working term").inputValue(),"term-2");
+  await page.getByText("No active teaching assignment in this term.",{exact:false}).waitFor();
+  await page.getByLabel("Working term").selectOption("term-1");
+  await page.getByLabel("Working class").selectOption("Form 4A");
+  await page.getByRole("heading",{name:"Form 4A",exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"classroom mobile overflow");
+  await page.screenshot({path:out+"/semester-classroom-"+width+".png",fullPage:true});
+  await page.close();
+ }
 }finally{await browser.close();}
 console.log("Synthetic desktop and mobile workbench visual acceptance passed.");
