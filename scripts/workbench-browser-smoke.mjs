@@ -45,7 +45,9 @@ try{
   assert.equal(await planning.getByLabel("Working term").inputValue(),"term-2");
   await planning.getByText("Review teaching continuity from Term 1").click();
   await planning.getByRole("button",{name:"Prepare assignment"}).click();
-  assert.equal(await page.getByLabel("Term",{exact:true}).first().inputValue(),"term-2");
+  const ownership=page.locator("#academic-stage-2");
+  assert.equal(await ownership.getByRole("button",{name:"Close Teaching ownership"}).getAttribute("aria-expanded"),"true");
+  assert.equal(await ownership.getByLabel("Term",{exact:true}).inputValue(),"term-2");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"academic mobile overflow");
   await page.screenshot({path:out+"/semester-preparation-"+width+".png",fullPage:true});
   await page.goto(root+"?role=teacher&view=operations");
