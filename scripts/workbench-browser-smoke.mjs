@@ -59,6 +59,7 @@ try{
   assert.equal(await schedule.getByLabel("Teaching assignment",{exact:true}).inputValue(),"synthetic-term-2");
   assert.equal(await schedule.getByLabel("Effective from").inputValue(),"2027-01-04");
   assert.equal(await schedule.getByLabel("Effective to").inputValue(),"2027-03-31");
+  await schedule.getByText("No periods recorded in the selected term.").waitFor();
   await schedule.screenshot({path:out+"/semester-timetable-"+width+".png"});
   await page.goto(root+"?role=teacher");
   await page.getByText("No teaching assignment for Term 2.",{exact:false}).waitFor();
